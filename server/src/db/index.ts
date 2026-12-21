@@ -6,9 +6,9 @@ import { drizzle } from 'drizzle-orm/libsql';
 import { migrate } from 'drizzle-orm/libsql/migrator';
 import * as schema from './schema.js';
 
-const migrationsFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../drizzle');
+const defaultMigrationsFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../drizzle');
 
-export async function openDatabase(url: string, authToken?: string) {
+export async function openDatabase(url: string, authToken?: string, migrationsFolder = defaultMigrationsFolder) {
   if (url.startsWith('file:') && !url.includes(':memory:')) {
     mkdirSync(path.dirname(url.slice('file:'.length)), { recursive: true });
   }
