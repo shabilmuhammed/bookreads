@@ -6,3 +6,4 @@ start.js
 kept/
 # A saved copy of the live library, used only by the checker.
 replies.json
+.rounds.json
