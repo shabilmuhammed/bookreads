@@ -77,6 +77,7 @@ const json = (method: string, body: unknown): RequestInit => ({ method, body: JS
 
 export const api = {
   library: () => request<LibraryView>('/library'),
+  checkCovers: () => request<{ checked: number; remaining: number }>('/covers/check', { method: 'POST' }),
   stats: () => request<Stats>('/stats'),
   book: (id: number) => request<BookDTO>(`/books/${id}`),
   series: (id: number) => request<SeriesView>(`/series/${id}`),

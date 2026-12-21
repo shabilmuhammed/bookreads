@@ -149,3 +149,26 @@ describe('web app', () => {
     expect((await withWeb.request('/api/health')).status).toBe(200);
   });
 });
+
+describe('cover checks', () => {
+  it('opens the library without waiting on Google Books, and checks covers on request', async () => {
+    let asked = 0;
+    const covers = {
+      search: async () => [],
+      book: async () => null,
+      coversEnabled: true,
+      cover: async () => {
+        asked += 1;
+        return { coverUrl: null, coverSource: null, googleBooksId: null, coverChecked: true };
+      },
+    };
+    const withCovers = createApp({ library: ctx.library, lookup: covers });
+    await ctx.library.addBook({ title: 'Verity', authors: ['Colleen Hoover'], shelf: 'to_read' });
+
+    expect((await withCovers.request('/api/library')).status).toBe(200);
+    expect(asked).toBe(0);
+
+    expect(await read(withCovers.request('/api/covers/check', { method: 'POST' }))).toEqual({ checked: 1, remaining: 0 });
+    expect(asked).toBe(1);
+  });
+});

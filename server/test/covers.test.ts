@@ -174,22 +174,24 @@ describe('checking covers of books already in the library', () => {
         : { coverUrl: null, coverSource: null, googleBooksId: null, coverChecked: true },
     );
 
-    expect(await checkCovers(library, lookup)).toBe(2);
-    expect(await library.getBook(verity.id)).toMatchObject({ coverUrl: 'https://books.google.com/x', coverSource: 'google', googleBooksId: 'VOL' });
-    expect(await checkCovers(library, lookup)).toBe(0);
-    expect(lookup.asked).toEqual(['Verity', 'Piranesi']);
+    expect(await checkCovers(library, lookup)).toEqual({ checked: 2, remaining: 0 });
+    // Google covers are served at one size, built from the volume id.
+    expect(await library.getBook(verity.id)).toMatchObject({ coverUrl: coverUrl('VOL'), coverSource: 'google', googleBooksId: 'VOL' });
+    expect(await checkCovers(library, lookup)).toEqual({ checked: 0, remaining: 0 });
+    // Most recent first, as the library shows them: Piranesi was just added, Verity finished in 2023.
+    expect(lookup.asked).toEqual(['Piranesi', 'Verity']);
   });
 
   it('leaves books for a later visit when Google Books is not answering', async () => {
     await library.addBook({ title: 'Verity', authors: ['Colleen Hoover'], shelf: 'to_read' });
-    expect(await checkCovers(library, fakeLookup(() => 'down'))).toBe(0);
+    expect(await checkCovers(library, fakeLookup(() => 'down'))).toEqual({ checked: 0, remaining: 1 });
     expect(await library.booksNeedingCoverCheck(10)).toHaveLength(1);
   });
 
   it('does nothing without an API key', async () => {
     await library.addBook({ title: 'Verity', authors: ['Colleen Hoover'], shelf: 'to_read' });
     const lookup = fakeLookup(() => 'down', false);
-    expect(await checkCovers(library, lookup)).toBe(0);
+    expect(await checkCovers(library, lookup)).toEqual({ checked: 0, remaining: 0 });
     expect(lookup.asked).toEqual([]);
   });
 

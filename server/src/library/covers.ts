@@ -9,16 +9,17 @@ export interface CoverCheckOptions {
 }
 
 /**
- * Asks Google Books for a cover for books not checked yet, a few at a time, and stores
- * the better cover. Runs when the library is opened, so books added before Google Books
- * was set up get their covers without anyone doing anything. Returns how many it checked.
+ * Asks Google Books for a cover for books not checked yet, a few at a time, most recent
+ * first, and stores the better cover. The web app calls this in the background after the
+ * library has loaded, so books added before Google Books was set up get their covers
+ * without slowing the page. Returns how many it checked and how many are left.
  */
 export async function checkCovers(
   library: LibraryService,
   lookup: Lookup,
-  { budgetMs = 6000, concurrency = 4 }: CoverCheckOptions = {},
-): Promise<number> {
-  if (!lookup.coversEnabled) return 0;
+  { budgetMs = 3000, concurrency = 4 }: CoverCheckOptions = {},
+): Promise<{ checked: number; remaining: number }> {
+  if (!lookup.coversEnabled) return { checked: 0, remaining: 0 };
   const deadline = Date.now() + budgetMs;
   const pending = await library.booksNeedingCoverCheck(60);
   let checked = 0;
@@ -44,5 +45,5 @@ export async function checkCovers(
     // Google Books is not answering; try again on a later visit.
     if (results.some((ok) => !ok)) break;
   }
-  return checked;
+  return { checked, remaining: await library.countBooksNeedingCoverCheck() };
 }

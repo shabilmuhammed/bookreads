@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { coverUrl as googleCoverUrl } from '../lookup/googleBooks.js';
 import type { Db } from '../db/index.js';
 import type {
   BookDTO,
@@ -298,9 +299,22 @@ export class LibraryService {
     return toDTO(row, await this.seriesById(row.seriesId ? [row.seriesId] : []));
   }
 
-  /** Books whose cover has not been checked with Google Books yet, oldest first. */
+  /**
+   * Books whose cover has not been checked with Google Books yet, most recent first, the
+   * order the library shows them in.
+   */
   async booksNeedingCoverCheck(limit: number): Promise<BookRow[]> {
-    return this.db.select().from(books).where(isNull(books.coverCheckedAt)).orderBy(books.id).limit(limit);
+    return this.db
+      .select()
+      .from(books)
+      .where(isNull(books.coverCheckedAt))
+      .orderBy(desc(sql`coalesce(${books.finishedAt}, ${books.startedAt}, ${books.addedAt})`), desc(books.id))
+      .limit(limit);
+  }
+
+  async countBooksNeedingCoverCheck(): Promise<number> {
+    const [row] = await this.db.select({ n: count() }).from(books).where(isNull(books.coverCheckedAt));
+    return row?.n ?? 0;
   }
 
   /** Record the outcome of a cover check: a new cover, or just that the check ran. */
@@ -513,7 +527,8 @@ function toDTO(r: BookRow, seriesMap: Map<number, SeriesRow>): BookDTO {
     title: r.title,
     authors: r.authors,
     description: r.description,
-    coverUrl: r.coverUrl,
+    // Google covers are built from the volume id, so their size can change in one place.
+    coverUrl: r.coverSource === 'google' && r.googleBooksId ? googleCoverUrl(r.googleBooksId) : r.coverUrl,
     coverSource: r.coverSource,
     googleBooksId: r.googleBooksId,
     pageCount: r.pageCount,

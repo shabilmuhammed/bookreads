@@ -59,6 +59,26 @@ export function App() {
     void load();
   }, [load]);
 
+  // Once the library is on screen, let the server look for better covers a few books at a
+  // time, and show each batch as it lands. Stops when nothing is left or nothing changes.
+  const coverCheck = useRef(false);
+  const libraryShown = library !== null;
+  useEffect(() => {
+    if (!libraryShown || coverCheck.current) return;
+    coverCheck.current = true;
+    void (async () => {
+      try {
+        for (let round = 0; round < 20; round++) {
+          const { checked, remaining } = await api.checkCovers();
+          if (checked > 0) setLibrary(await api.library());
+          if (checked === 0 || remaining === 0) break;
+        }
+      } catch {
+        // Covers are a nicety; the library works without them.
+      }
+    })();
+  }, [libraryShown]);
+
   const notify = (text: string, bookId?: number) => {
     clearTimeout(toastTimer.current);
     setToast((t) => ({ n: (t?.n ?? 0) + 1, text }));

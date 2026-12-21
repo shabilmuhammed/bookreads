@@ -95,10 +95,10 @@ export function createApp({ library, lookup, apiToken, corsOrigin = '*', webRoot
 
   if (apiToken) api.use('*', bearerAuth({ token: apiToken }));
 
-  api.get('/library', async (c) => {
-    await checkCovers(library, lookup);
-    return c.json(await library.library());
-  });
+  api.get('/library', async (c) => c.json(await library.library()));
+
+  /** Checks a few covers with Google Books; the web app calls it in the background. */
+  api.post('/covers/check', async (c) => c.json(await checkCovers(library, lookup)));
 
   api.get('/books', valid('query', z.object({ shelf: shelf.optional() })), async (c) =>
     c.json({ books: await library.listBooks(c.req.valid('query').shelf) }),

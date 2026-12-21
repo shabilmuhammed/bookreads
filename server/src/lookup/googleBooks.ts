@@ -1,8 +1,11 @@
 import { getJson, LookupError, type FetchLike } from './http.js';
 
 const API = 'https://www.googleapis.com/books/v1/volumes';
-/** Large enough for a sharp cover on a phone screen; Google scales the image to fit. */
-const COVER_SIZE = 'w800-h1200';
+/**
+ * Sharp on a phone screen (a card is about 200 CSS pixels wide), at roughly half the bytes of
+ * 800 px; Google scales the image to fit inside this box.
+ */
+const COVER_SIZE = 'w600-h900';
 /** Below this height an image is Google's small catalogue thumbnail (128 px wide). */
 const SHARP_MIN_HEIGHT = 500;
 /** Book covers are portrait; square images are audiobook and CD covers. */
@@ -53,14 +56,10 @@ export class GoogleBooks {
   constructor(private readonly opts: GoogleBooksOptions) {}
 
   async cover(book: CoverQuery): Promise<GoogleCover | null> {
-    const candidates = await this.candidates(book);
-    let fallback: GoogleCover | null = null;
-    for (const id of candidates.slice(0, this.opts.maxProbes ?? 4)) {
-      const found = await this.probe(id);
-      if (found?.sharp) return found;
-      fallback ??= found;
-    }
-    return fallback;
+    const candidates = (await this.candidates(book)).slice(0, this.opts.maxProbes ?? 3);
+    // Probe the best few at once, then take the best-ranked sharp one.
+    const probed = await Promise.all(candidates.map((id) => this.probe(id)));
+    return probed.find((p) => p?.sharp) ?? probed.find((p) => p !== null) ?? null;
   }
 
   /**
