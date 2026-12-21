@@ -110,6 +110,16 @@ export function BookSheet({
               <h2 id="bk-title">{book.title}</h2>
               <p className="muted" style={{ margin: 0, fontSize: 15.5, fontWeight: 500 }}>{book.authors.join(', ')}</p>
               {book.shelf === 'read' && <p className="muted" style={{ margin: 0, fontSize: 14.5 }}>{finishedLine(book.finishedAt)}</p>}
+              {book.coverSource === 'google' && book.googleBooksId && (
+                <a
+                  className="credit"
+                  href={`https://books.google.com/books?id=${encodeURIComponent(book.googleBooksId)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Cover from Google Books
+                </a>
+              )}
             </div>
           </div>
           {book.series && (

@@ -206,6 +206,12 @@ export function App() {
               </div>
             )}
             <LibraryBands library={library} shelf={shelf} justAdded={justAdded} onOpen={openCard} onFinish={finish} onAdd={openAdd} />
+            {counts!.all > 0 && (
+              <footer className="wrap credits">
+                Covers from <a href="https://openlibrary.org" target="_blank" rel="noreferrer">Open Library</a> and{' '}
+                <a href="https://books.google.com" target="_blank" rel="noreferrer">Google Books</a>
+              </footer>
+            )}
           </>
         )}
 

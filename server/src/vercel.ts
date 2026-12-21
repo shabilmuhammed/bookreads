@@ -5,8 +5,13 @@
  * lives in a private Vercel Blob store as one file. Each instance keeps a
  * copy in /tmp, checks the stored ETag before each request and downloads the
  * file again when another instance has changed it. After a request that
- * changes the library, the file goes back to Blob, written only if the ETag
- * still matches, so one instance cannot overwrite another's newer copy.
+ * changes the library (opening it can too, when covers are checked), the file
+ * goes back to Blob, written only if the ETag still matches, so one instance
+ * cannot overwrite another's newer copy.
+ *
+ * Preview deployments set DATABASE_BLOB_PATH to their own file and
+ * DATABASE_SEED_BLOB_PATH to the production one: a preview starts from a copy
+ * of the real library and never writes to it.
  * Requests run one at a time inside an instance. This suits one reader's
  * library, not a busy multi-user site.
  */
@@ -21,16 +26,21 @@ import { LibraryService } from './library/service.js';
 import { createLookup } from './lookup/index.js';
 
 const BLOB_PATH = process.env.DATABASE_BLOB_PATH ?? 'shabil-reads.db';
+const SEED_PATH = process.env.DATABASE_SEED_BLOB_PATH || null;
 const LOCAL_FILE = '/tmp/shabil-reads.db';
 const MIGRATIONS = path.join(process.cwd(), 'server', 'drizzle');
-const WRITES = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
 const config = loadConfig();
-const lookup = createLookup({ fetch: globalThis.fetch, userAgent: config.userAgent });
+const lookup = createLookup({
+  fetch: globalThis.fetch,
+  userAgent: config.userAgent,
+  googleBooksApiKey: config.googleBooksApiKey,
+});
 
 interface Open {
   app: Hono;
   close: () => void;
+  changes: () => Promise<number>;
 }
 
 let current: Open | null = null;
@@ -39,14 +49,14 @@ let etag: string | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
 async function openLocal(): Promise<Open> {
-  const { db, close } = await openDatabase(`file:${LOCAL_FILE}`, undefined, MIGRATIONS);
+  const { db, close, changes } = await openDatabase(`file:${LOCAL_FILE}`, undefined, MIGRATIONS);
   const app = createApp({
     library: new LibraryService(db),
     lookup,
     apiToken: config.apiToken,
     corsOrigin: config.corsOrigin,
   });
-  return { app, close };
+  return { app, close, changes };
 }
 
 /** Make the local file match the Blob copy, downloading only when it changed. */
@@ -68,6 +78,11 @@ async function sync(): Promise<Open> {
     etag = found.blob.etag;
   } else {
     etag = null;
+    // First run of a preview: start from a copy of the seed library, read only.
+    const seed = SEED_PATH && SEED_PATH !== BLOB_PATH ? await get(SEED_PATH, { access: 'private', useCache: false }) : null;
+    if (seed?.statusCode === 200) {
+      await writeFile(LOCAL_FILE, Buffer.from(await new Response(seed.stream).arrayBuffer()));
+    }
   }
   current = await openLocal();
   return current;
@@ -108,8 +123,9 @@ function originalRequest(request: Request): Request {
 async function handle(incoming: Request): Promise<Response> {
   const request = originalRequest(incoming);
   const open = await sync();
+  const before = await open.changes();
   const response = await open.app.fetch(request);
-  if (WRITES.has(request.method) && response.ok) {
+  if (response.ok && (await open.changes()) > before) {
     try {
       await upload(open);
     } catch (error) {

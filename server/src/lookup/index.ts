@@ -1,4 +1,6 @@
+import type { CoverSource } from '../api-types.js';
 import type { SeriesVolumeInput } from '../library/service.js';
+import { GoogleBooks, type CoverQuery, type GoogleCover } from './googleBooks.js';
 import { TtlCache, type FetchLike } from './http.js';
 import { OpenLibrary, type SearchCandidate, type WorkDetails } from './openLibrary.js';
 import { Wikidata } from './wikidata.js';
@@ -12,9 +14,32 @@ export interface FoundSeries {
   source: 'wikidata' | 'openlibrary';
 }
 
-export interface FoundBook extends Omit<WorkDetails, 'seriesHint'> {
+export interface FoundBook extends Omit<WorkDetails, 'seriesHint'>, CoverChoice {
   wikidataId: string | null;
   series: FoundSeries | null;
+}
+
+export interface CoverChoice {
+  coverUrl: string | null;
+  coverSource: CoverSource | null;
+  googleBooksId: string | null;
+  /** True when Google Books answered, so the background cover check can skip this book. */
+  coverChecked: boolean;
+}
+
+/**
+ * Which cover to show: a sharp Google Books cover, else the cover we already have
+ * (Open Library's or one set by hand), else Google's small thumbnail.
+ */
+export function pickCover(
+  google: GoogleCover | null,
+  current: { url: string | null; source: CoverSource | null },
+): Omit<CoverChoice, 'coverChecked'> {
+  const fromGoogle = (g: GoogleCover) => ({ coverUrl: g.url, coverSource: 'google' as const, googleBooksId: g.volumeId });
+  if (google?.sharp) return fromGoogle(google);
+  if (current.url) return { coverUrl: current.url, coverSource: current.source, googleBooksId: null };
+  if (google) return fromGoogle(google);
+  return { coverUrl: null, coverSource: null, googleBooksId: null };
 }
 
 export interface SearchResult extends SearchCandidate {
@@ -31,6 +56,10 @@ interface CachedSeries {
 export interface Lookup {
   search(query: string, limit: number): Promise<SearchResult[]>;
   book(openLibraryId: string): Promise<FoundBook | null>;
+  /** True when a Google Books API key is set. */
+  readonly coversEnabled: boolean;
+  /** The cover to use for a book, given the cover it has now. */
+  cover(book: CoverQuery, current: { url: string | null; source: CoverSource | null }): Promise<CoverChoice>;
 }
 
 export interface BookLookupOptions {
@@ -44,12 +73,34 @@ export class BookLookup implements Lookup {
   private readonly searches = new TtlCache<SearchCandidate[]>(10 * 60_000);
   private readonly works = new TtlCache<WorkDetails | null>(24 * 60 * 60_000);
   private readonly seriesByWork = new TtlCache<CachedSeries>(24 * 60 * 60_000);
+  private readonly googleCovers = new TtlCache<GoogleCover | null>(24 * 60 * 60_000);
 
   constructor(
     private readonly openLibrary: OpenLibrary,
     private readonly wikidata: Wikidata,
     private readonly opts: BookLookupOptions = {},
+    private readonly googleBooks: GoogleBooks | null = null,
   ) {}
+
+  get coversEnabled(): boolean {
+    return this.googleBooks !== null;
+  }
+
+  async cover(book: CoverQuery, current: { url: string | null; source: CoverSource | null }): Promise<CoverChoice> {
+    if (!this.googleBooks) return { ...pickCover(null, current), coverChecked: false };
+    const key = `${book.isbn13 ?? ''}|${book.title.toLowerCase()}|${book.authors.join(',').toLowerCase()}`;
+    let found = this.googleCovers.get(key);
+    if (found === undefined) {
+      try {
+        found = await this.googleBooks.cover(book);
+        this.googleCovers.set(key, found);
+      } catch (err) {
+        console.warn(`Cover lookup failed: ${(err as Error).message}`);
+        return { ...pickCover(null, current), coverChecked: false };
+      }
+    }
+    return { ...pickCover(found, current), coverChecked: true };
+  }
 
   async search(query: string, limit: number): Promise<SearchResult[]> {
     const key = `${query.toLowerCase()}|${limit}`;
@@ -97,13 +148,16 @@ export class BookLookup implements Lookup {
     }
     if (!work) return null;
     const { seriesHint, ...details } = work;
-    const fromWikidata = await this.wikidataSeries(openLibraryId);
+    const [fromWikidata, cover] = await Promise.all([
+      this.wikidataSeries(openLibraryId),
+      this.cover(details, { url: details.coverUrl, source: details.coverUrl ? 'openlibrary' : null }),
+    ]);
     const series: FoundSeries | null =
       fromWikidata.series ??
       (seriesHint
         ? { name: seriesHint.name, position: seriesHint.position, wikidataId: null, volumes: [], source: 'openlibrary' }
         : null);
-    return { ...details, wikidataId: fromWikidata.wikidataId, series };
+    return { ...details, ...cover, wikidataId: fromWikidata.wikidataId, series };
   }
 
   /** Wikidata's answer for one work. A failed lookup counts as "no series" and is not cached. */
@@ -137,7 +191,14 @@ export class BookLookup implements Lookup {
   }
 }
 
-export function createLookup(opts: { fetch: FetchLike; userAgent: string } & BookLookupOptions): BookLookup {
-  const { fetch, userAgent, ...rest } = opts;
-  return new BookLookup(new OpenLibrary({ fetch, userAgent }), new Wikidata({ fetch, userAgent }), rest);
+export function createLookup(
+  opts: { fetch: FetchLike; userAgent: string; googleBooksApiKey?: string | undefined } & BookLookupOptions,
+): BookLookup {
+  const { fetch, userAgent, googleBooksApiKey, ...rest } = opts;
+  return new BookLookup(
+    new OpenLibrary({ fetch, userAgent }),
+    new Wikidata({ fetch, userAgent }),
+    rest,
+    googleBooksApiKey ? new GoogleBooks({ fetch, userAgent, apiKey: googleBooksApiKey }) : null,
+  );
 }

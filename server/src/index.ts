@@ -14,7 +14,11 @@ const { db, close } = await openDatabase(config.databaseUrl, config.databaseAuth
 
 const app = createApp({
   library: new LibraryService(db),
-  lookup: createLookup({ fetch: globalThis.fetch, userAgent: config.userAgent }),
+  lookup: createLookup({
+    fetch: globalThis.fetch,
+    userAgent: config.userAgent,
+    googleBooksApiKey: config.googleBooksApiKey,
+  }),
   apiToken: config.apiToken,
   corsOrigin: config.corsOrigin,
   webRoot: existsSync(path.join(webRoot, 'index.html')) ? webRoot : undefined,

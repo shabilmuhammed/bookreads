@@ -16,7 +16,9 @@ export async function openDatabase(url: string, authToken?: string, migrationsFo
   await client.execute('PRAGMA foreign_keys = ON');
   const db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder });
-  return { db, close: () => client.close() };
+  /** Rows changed through this connection since it opened, for noticing writes. */
+  const changes = async () => Number((await client.execute('SELECT total_changes() AS n')).rows[0]?.n ?? 0);
+  return { db, close: () => client.close(), changes };
 }
 
 export type Db = Awaited<ReturnType<typeof openDatabase>>['db'];

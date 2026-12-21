@@ -297,3 +297,8 @@ button.vol-t:hover{text-decoration-color:currentColor}
 }
 .tb svg{height:22px;width:auto;flex:none}
 .find input:focus-visible,.field input:focus-visible{outline:none}
+
+/* Cover credits: Google Books asks for a visible link wherever its covers appear. */
+.credit{font-size:13.5px;color:#34454C;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.credits{padding-top:28px;padding-bottom:28px;font-size:13.5px;color:#34454C}
+.credits a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}

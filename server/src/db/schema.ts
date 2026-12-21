@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
-import { SHELVES } from '../api-types.js';
+import { COVER_SOURCES, SHELVES } from '../api-types.js';
 
 export { SHELVES, type Shelf } from '../api-types.js';
 
@@ -43,6 +43,10 @@ export const books = sqliteTable(
     authors: text('authors', { mode: 'json' }).$type<string[]>().notNull(),
     description: text('description'),
     coverUrl: text('cover_url'),
+    coverSource: text('cover_source', { enum: COVER_SOURCES }),
+    googleBooksId: text('google_books_id'),
+    /** When Google Books was last asked for a cover; null means not yet. */
+    coverCheckedAt: text('cover_checked_at'),
     pageCount: integer('page_count'),
     isbn13: text('isbn13'),
     /** Open Library work id, such as OL59863W. */

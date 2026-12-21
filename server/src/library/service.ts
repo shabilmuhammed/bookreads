@@ -1,7 +1,8 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import type {
   BookDTO,
+  CoverSource,
   Card,
   LibraryView,
   Placement,
@@ -36,6 +37,10 @@ export interface NewBook {
   authors: string[];
   description?: string | null;
   coverUrl?: string | null;
+  coverSource?: CoverSource | null;
+  googleBooksId?: string | null;
+  /** Set when the cover lookup has run, so the background check skips the book. */
+  coverCheckedAt?: string | null;
   pageCount?: number | null;
   isbn13?: string | null;
   openLibraryId?: string | null;
@@ -193,6 +198,9 @@ export class LibraryService {
           authors: input.authors.map((a) => a.trim()).filter(Boolean),
           description: input.description ?? null,
           coverUrl: input.coverUrl ?? null,
+          coverSource: input.coverUrl ? (input.coverSource ?? 'manual') : null,
+          googleBooksId: input.coverUrl ? (input.googleBooksId ?? null) : null,
+          coverCheckedAt: input.coverCheckedAt ?? null,
           pageCount: input.pageCount ?? null,
           isbn13: input.isbn13 ?? null,
           openLibraryId: input.openLibraryId ?? null,
@@ -266,7 +274,13 @@ export class LibraryService {
           ...(patch.title !== undefined && { title: patch.title.trim() }),
           ...(patch.authors !== undefined && { authors: patch.authors.map((a) => a.trim()).filter(Boolean) }),
           ...(patch.description !== undefined && { description: patch.description }),
-          ...(patch.coverUrl !== undefined && { coverUrl: patch.coverUrl }),
+          ...(patch.coverUrl !== undefined && {
+            coverUrl: patch.coverUrl,
+            coverSource: patch.coverUrl ? ('manual' as const) : null,
+            googleBooksId: null,
+            // A cover you set yourself stays; clearing it lets the cover check look again.
+            coverCheckedAt: patch.coverUrl ? iso : null,
+          }),
           ...(patch.pageCount !== undefined && { pageCount: patch.pageCount }),
           ...seriesFields,
           shelf,
@@ -282,6 +296,23 @@ export class LibraryService {
       await this.dropSeriesIfUnused(current.seriesId);
     }
     return toDTO(row, await this.seriesById(row.seriesId ? [row.seriesId] : []));
+  }
+
+  /** Books whose cover has not been checked with Google Books yet, oldest first. */
+  async booksNeedingCoverCheck(limit: number): Promise<BookRow[]> {
+    return this.db.select().from(books).where(isNull(books.coverCheckedAt)).orderBy(books.id).limit(limit);
+  }
+
+  /** Record the outcome of a cover check: a new cover, or just that the check ran. */
+  async setCover(
+    id: number,
+    cover: { coverUrl: string; coverSource: CoverSource; googleBooksId: string | null } | null,
+  ): Promise<void> {
+    const { iso } = this.stamp();
+    await this.db
+      .update(books)
+      .set({ ...(cover ?? {}), coverCheckedAt: iso, ...(cover && { updatedAt: iso }) })
+      .where(eq(books.id, id));
   }
 
   async deleteBook(id: number): Promise<void> {
@@ -483,6 +514,8 @@ function toDTO(r: BookRow, seriesMap: Map<number, SeriesRow>): BookDTO {
     authors: r.authors,
     description: r.description,
     coverUrl: r.coverUrl,
+    coverSource: r.coverSource,
+    googleBooksId: r.googleBooksId,
     pageCount: r.pageCount,
     isbn13: r.isbn13,
     openLibraryId: r.openLibraryId,

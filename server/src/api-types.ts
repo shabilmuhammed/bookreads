@@ -5,12 +5,19 @@
 export const SHELVES = ['to_read', 'reading', 'read'] as const;
 export type Shelf = (typeof SHELVES)[number];
 
+export const COVER_SOURCES = ['google', 'openlibrary', 'manual'] as const;
+export type CoverSource = (typeof COVER_SOURCES)[number];
+
 export interface BookDTO {
   id: number;
   title: string;
   authors: string[];
   description: string | null;
   coverUrl: string | null;
+  /** Where the cover came from; Google Books covers must be credited with a link. */
+  coverSource: CoverSource | null;
+  /** The Google Books volume the cover came from, for the credit link. */
+  googleBooksId: string | null;
   pageCount: number | null;
   isbn13: string | null;
   openLibraryId: string | null;

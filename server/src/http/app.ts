@@ -6,6 +6,7 @@ import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import * as z from 'zod';
 import { SHELVES, type SearchResultDTO, type Shelf } from '../api-types.js';
+import { checkCovers } from '../library/covers.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../library/errors.js';
 import type { LibraryService } from '../library/service.js';
 import { LookupError } from '../lookup/http.js';
@@ -94,7 +95,10 @@ export function createApp({ library, lookup, apiToken, corsOrigin = '*', webRoot
 
   if (apiToken) api.use('*', bearerAuth({ token: apiToken }));
 
-  api.get('/library', async (c) => c.json(await library.library()));
+  api.get('/library', async (c) => {
+    await checkCovers(library, lookup);
+    return c.json(await library.library());
+  });
 
   api.get('/books', valid('query', z.object({ shelf: shelf.optional() })), async (c) =>
     c.json({ books: await library.listBooks(c.req.valid('query').shelf) }),
@@ -105,11 +109,18 @@ export function createApp({ library, lookup, apiToken, corsOrigin = '*', webRoot
   api.post('/books', valid('json', z.discriminatedUnion('source', [addFromOpenLibrary, addManual])), async (c) => {
     const body = c.req.valid('json');
     if (body.source === 'manual') {
+      const given = body.coverUrl ?? null;
+      const cover = given
+        ? { coverUrl: given, coverSource: 'manual' as const, googleBooksId: null, coverChecked: true }
+        : await lookup.cover({ title: body.title, authors: body.authors, isbn13: body.isbn13 ?? null }, { url: null, source: null });
       const result = await library.addBook({
         title: body.title,
         authors: body.authors,
         description: body.description ?? null,
-        coverUrl: body.coverUrl ?? null,
+        coverUrl: cover.coverUrl,
+        coverSource: cover.coverSource,
+        googleBooksId: cover.googleBooksId,
+        coverCheckedAt: cover.coverChecked ? new Date().toISOString() : null,
         pageCount: body.pageCount ?? null,
         isbn13: body.isbn13 ?? null,
         series: body.series ? { name: body.series.name, position: body.series.position } : null,
@@ -126,9 +137,10 @@ export function createApp({ library, lookup, apiToken, corsOrigin = '*', webRoot
     if (!found) throw new NotFoundError('That book on Open Library');
     const sameBook = await library.findDuplicate(found);
     if (sameBook) throw new ConflictError(`${sameBook.title} is already in your library`, sameBook.id);
-    const { series, ...details } = found;
+    const { series, coverChecked, ...details } = found;
     const result = await library.addBook({
       ...details,
+      coverCheckedAt: coverChecked ? new Date().toISOString() : null,
       series: series
         ? { name: series.name, position: series.position, wikidataId: series.wikidataId, volumes: series.volumes }
         : null,
