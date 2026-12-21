@@ -1,0 +1,8 @@
+# Written by the widget checker on each run; the widget itself is widget.js and widget.json.
+*.svg
+index.html
+preview.json
+start.js
+kept/
+# A saved copy of the live library, used only by the checker.
+replies.json

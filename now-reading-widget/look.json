@@ -1,0 +1,59 @@
+{
+  "level": 3,
+  "use": "personal",
+  "core": "the book I'm reading now: its cover, title and author, and how long I've been on it",
+  "asked": "small widget",
+  "theme": false,
+  "build": "flight",
+  "things": ["book jacket", "bookmark ribbon", "book spine", "library date stamp", "shelf", "reading lamp"],
+  "ideas": [
+    {
+      "name": "Jacket on the band",
+      "body": "the real cover as a small jacket on the deep slate green ground of the app's Read band, pale cobalt green type",
+      "holds": "cover = the book, big title beside it, Day N since started in cobalt green",
+      "detail": "no description in small and medium",
+      "own": false,
+      "ground": "#123A36 #96D1AA #ECF7F2 #F2826A, dark twin #0E2A27",
+      "type": "default",
+      "rows": "title over author, cover thumb at the left",
+      "fit": 5,
+      "calm": false
+    },
+    {
+      "name": "Bookmark ribbon",
+      "body": "a grenadine pink ribbon hangs from the top edge on a pale green page; the ribbon holds the day count",
+      "holds": "ribbon = days into the book, title and author on the page",
+      "detail": "no cover picture",
+      "own": false,
+      "ground": "#ECF7F2 #F2826A #122F2C #96D1AA, dark twin #122F2C",
+      "type": "default",
+      "rows": "title over author, small pink mark",
+      "fit": 3,
+      "calm": false
+    },
+    {
+      "name": "Spine on the shelf",
+      "body": "a tall book spine standing on a shelf line, title running up the spine, author at its foot",
+      "holds": "spine = the book, its height = page count",
+      "detail": "no cover, no dates",
+      "own": false,
+      "ground": "#96D1AA #122F2C #F2826A #ECF7F2, dark twin #0E2A27",
+      "type": "default",
+      "rows": "spines side by side",
+      "fit": 2,
+      "calm": false
+    },
+    {
+      "name": "Plain card",
+      "body": "white card, ink title, gray author, a green book icon and green day count",
+      "holds": "title is the hero, day count as the one colored figure",
+      "detail": "no picture",
+      "own": false,
+      "ground": "#FFFFFF #1C1C1E #8E8E93 #2E8B57, dark twin #1C1C1E",
+      "type": "default",
+      "rows": "title over author",
+      "fit": 4,
+      "calm": true
+    }
+  ]
+}
