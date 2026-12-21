@@ -89,3 +89,11 @@ Errors come back as `{ "error": "<code>", "message": … }` with status 400 (`in
 - Re-reads: a book has one start and one finish date, and moving it back to To read clears them.
 - Book covers are links to Open Library's cover service, not stored copies.
 - There are no user accounts; the optional token protects a single library.
+
+## Deploying on Vercel
+
+The live copy runs on Vercel as project `shabil-reads`. `vercel.json` builds the web app into `web/dist` and sends every `/api/*` request to one function, `api/index.ts`, which runs `server/src/vercel.ts`.
+
+Vercel Functions keep no files, so the SQLite database is one file in a private Vercel Blob store (`shabil-reads-library`). Each function instance keeps a copy in `/tmp`, downloads it again when its ETag changes, and writes it back after every change, only if the ETag still matches. That suits one person's library; it is not built for many people editing at once.
+
+Settings on the project: `BLOB_READ_WRITE_TOKEN` (set by the Blob store), `API_TOKEN` (the app asks for it once per browser before showing the library), `CORS_ORIGIN`.
