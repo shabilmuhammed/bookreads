@@ -1,0 +1,37 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "search": [
+   {
+    "ns": 0,
+    "title": "Q1771810",
+    "pageid": 0
+   },
+   {
+    "ns": 0,
+    "title": "Q2070380",
+    "pageid": 1
+   },
+   {
+    "ns": 0,
+    "title": "Q2288175",
+    "pageid": 2
+   },
+   {
+    "ns": 0,
+    "title": "Q2261855",
+    "pageid": 3
+   },
+   {
+    "ns": 0,
+    "title": "Q717326",
+    "pageid": 4
+   },
+   {
+    "ns": 0,
+    "title": "Q7974010",
+    "pageid": 5
+   }
+  ]
+ }
+}

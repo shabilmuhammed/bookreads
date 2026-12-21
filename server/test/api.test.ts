@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../src/http/app.js';
+import { BookLookup } from '../src/lookup/index.js';
+import { OpenLibrary } from '../src/lookup/openLibrary.js';
+import { Wikidata } from '../src/lookup/wikidata.js';
+import { fakeFetch, makeLibrary, openLibraryRoutes, wikidataRoutes } from './helpers.js';
+
+let ctx: Awaited<ReturnType<typeof makeLibrary>>;
+let app: ReturnType<typeof createApp>;
+
+function lookup() {
+  const fetch = fakeFetch(openLibraryRoutes, wikidataRoutes);
+  return new BookLookup(new OpenLibrary({ fetch, userAgent: 'test' }), new Wikidata({ fetch, userAgent: 'test' }));
+}
+
+beforeEach(async () => {
+  ctx = await makeLibrary();
+  app = createApp({ library: ctx.library, lookup: lookup() });
+});
+afterEach(() => ctx.cleanup());
+
+const read = async (res: Response | Promise<Response>): Promise<any> => (await res).json();
+
+const json = (body: unknown, method = 'POST') => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+describe('API', () => {
+  it('adds a book found on Open Library and files it under its series', async () => {
+    const wizard = await app.request(
+      '/api/books',
+      json({ source: 'manual', title: 'A Wizard of Earthsea', authors: ['Ursula K. Le Guin'], series: { name: 'Earthsea', position: 1 } }),
+    );
+    expect(wizard.status).toBe(201);
+
+    const res = await app.request('/api/books', json({ source: 'openlibrary', openLibraryId: 'OL59801W', shelf: 'to_read' }));
+    expect(res.status).toBe(201);
+    const body = await read(res);
+    expect(body.seriesSource).toBe('wikidata');
+    expect(body.book).toMatchObject({ title: 'The Tombs of Atuan', pageCount: 192, wikidataId: 'Q2070380' });
+    expect(body.placement.message).toBe('The Tombs of Atuan joined your Earthsea stack in To read.');
+
+    const library = await read(app.request('/api/library'));
+    const card = library.shelves.to_read[0];
+    expect(card.series.total).toBe(5);
+    expect(card.series.strip.map((s: { state: string }) => s.state)).toEqual(['to_read', 'to_read', 'not_added', 'not_added', 'not_added']);
+  });
+
+  it('answers 409 for a book already in the library', async () => {
+    await app.request('/api/books', json({ source: 'openlibrary', openLibraryId: 'OL59801W' }));
+    const again = await app.request('/api/books', json({ source: 'openlibrary', openLibraryId: 'OL59801W' }));
+    expect(again.status).toBe(409);
+    expect(await read(again)).toMatchObject({ error: 'conflict', existingId: expect.any(Number) });
+  });
+
+  it('marks search results the library already has, and the series they would join', async () => {
+    await app.request('/api/books', json({ source: 'manual', title: 'A Wizard of Earthsea', series: { name: 'Earthsea', position: 1 } }));
+    const res = await app.request('/api/search?q=the%20tombs%20of%20atuan&limit=3');
+    expect(res.status).toBe(200);
+    const [tombs] = (await read(res)).results;
+    expect(tombs).toMatchObject({
+      openLibraryId: 'OL59801W',
+      inLibrary: null,
+      series: { name: 'Earthsea', position: 2, total: 5 },
+      librarySeries: { name: 'Earthsea', onShelves: { to_read: 1, reading: 0, read: 0 } },
+    });
+  });
+
+  it('moves a book to Read and counts it in this year’s stats', async () => {
+    const { book } = await read(app.request('/api/books', json({ source: 'manual', title: 'Circe', pageCount: 393, shelf: 'reading' })));
+    const moved = await app.request(`/api/books/${book.id}`, json({ shelf: 'read' }, 'PATCH'));
+    expect(await read(moved)).toMatchObject({ shelf: 'read', finishedAt: '2026-12-21' });
+    const stats = await read(app.request('/api/stats'));
+    expect(stats.thisYear).toMatchObject({ year: 2026, count: 1, pages: 393 });
+  });
+
+  it('explains what is wrong with a request', async () => {
+    const res = await app.request('/api/books', json({ source: 'manual', title: '', shelf: 'done' }));
+    expect(res.status).toBe(400);
+    const body = await read(res);
+    expect(body.error).toBe('invalid_request');
+    expect(body.issues.map((i: { path: string }) => i.path).sort()).toEqual(['shelf', 'title']);
+
+    const badCover = await app.request('/api/books', json({ source: 'manual', title: 'X', coverUrl: 'javascript:alert(1)' }));
+    expect(badCover.status).toBe(400);
+  });
+
+  it('answers 404 for missing books and routes', async () => {
+    expect((await app.request('/api/books/999')).status).toBe(404);
+    expect((await app.request('/api/nope')).status).toBe(404);
+  });
+
+  it('deletes a book', async () => {
+    const { book } = await read(app.request('/api/books', json({ source: 'manual', title: 'Gone' })));
+    expect((await app.request(`/api/books/${book.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect((await app.request(`/api/books/${book.id}`)).status).toBe(404);
+  });
+
+  it('answers 502 when Open Library cannot be reached', async () => {
+    const offline = async () => {
+      throw new Error('offline');
+    };
+    const down = createApp({
+      library: ctx.library,
+      lookup: new BookLookup(new OpenLibrary({ fetch: offline, userAgent: 't' }), new Wikidata({ fetch: offline, userAgent: 't' })),
+    });
+    const res = await down.request('/api/search?q=le%20guin');
+    expect(res.status).toBe(502);
+    expect(await read(res)).toEqual({ error: 'lookup_failed', message: 'Open Library did not answer' });
+  });
+});
+
+describe('API token', () => {
+  it('guards every route except health when a token is set', async () => {
+    const guarded = createApp({ library: ctx.library, lookup: lookup(), apiToken: 'secret-token' });
+    expect((await guarded.request('/api/health')).status).toBe(200);
+    expect((await guarded.request('/api/library')).status).toBe(401);
+    const ok = await guarded.request('/api/library', { headers: { Authorization: 'Bearer secret-token' } });
+    expect(ok.status).toBe(200);
+  });
+});

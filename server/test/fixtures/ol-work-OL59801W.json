@@ -1,0 +1,35 @@
+{
+ "key": "/works/OL59801W",
+ "title": "The Tombs of Atuan",
+ "authors": [
+  {
+   "author": {
+    "key": "/authors/OL31353A"
+   },
+   "type": {
+    "key": "/type/author_role"
+   }
+  }
+ ],
+ "description": "Arha's isolated existence as high priestess in the tombs of Atuan is jarred by a thief who seeks a special treasure.",
+ "covers": [
+  6633403,
+  5431854,
+  8535684,
+  8611377,
+  9070742,
+  10768657,
+  8638478,
+  368884,
+  759663,
+  -1,
+  436611,
+  8598909,
+  1047617,
+  8777003,
+  12338253,
+  13895250,
+  14119507,
+  14119508
+ ]
+}

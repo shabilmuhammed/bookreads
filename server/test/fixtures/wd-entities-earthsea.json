@@ -1,0 +1,395 @@
+{
+ "entities": {
+  "Q116546": {
+   "type": "item",
+   "id": "Q116546",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Earthsea series"
+    }
+   },
+   "claims": {}
+  },
+  "Q1771810": {
+   "type": "item",
+   "id": "Q1771810",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "A Wizard of Earthsea"
+    }
+   },
+   "claims": {
+    "P179": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 116546,
+         "id": "Q116546"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P1545": [
+        {
+         "snaktype": "value",
+         "property": "P1545",
+         "datavalue": {
+          "value": "1",
+          "type": "string"
+         },
+         "datatype": "string"
+        }
+       ]
+      }
+     }
+    ],
+    "P648": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL19287594W",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL59860W",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL59852W",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q2070380": {
+   "type": "item",
+   "id": "Q2070380",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "The Tombs of Atuan"
+    }
+   },
+   "claims": {
+    "P179": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 116546,
+         "id": "Q116546"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P1545": [
+        {
+         "snaktype": "value",
+         "property": "P1545",
+         "datavalue": {
+          "value": "2",
+          "type": "string"
+         },
+         "datatype": "string"
+        }
+       ]
+      }
+     }
+    ],
+    "P648": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL59801W",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q2288175": {
+   "type": "item",
+   "id": "Q2288175",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "The Farthest Shore"
+    }
+   },
+   "claims": {
+    "P179": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 116546,
+         "id": "Q116546"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P1545": [
+        {
+         "snaktype": "value",
+         "property": "P1545",
+         "datavalue": {
+          "value": "3",
+          "type": "string"
+         },
+         "datatype": "string"
+        }
+       ]
+      }
+     }
+    ],
+    "P648": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL59855W",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q2261855": {
+   "type": "item",
+   "id": "Q2261855",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Tehanu"
+    }
+   },
+   "claims": {
+    "P179": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 116546,
+         "id": "Q116546"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P1545": [
+        {
+         "snaktype": "value",
+         "property": "P1545",
+         "datavalue": {
+          "value": "4",
+          "type": "string"
+         },
+         "datatype": "string"
+        }
+       ]
+      }
+     }
+    ],
+    "P648": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL20102714W",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL59847W",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q717326": {
+   "type": "item",
+   "id": "Q717326",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "The Other Wind"
+    }
+   },
+   "claims": {
+    "P179": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 116546,
+         "id": "Q116546"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P1545": [
+        {
+         "snaktype": "value",
+         "property": "P1545",
+         "datavalue": {
+          "value": "5",
+          "type": "string"
+         },
+         "datatype": "string"
+        }
+       ]
+      }
+     }
+    ],
+    "P648": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL59829W",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q7974010": {
+   "type": "item",
+   "id": "Q7974010",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Tales from Earthsea"
+    }
+   },
+   "claims": {
+    "P179": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 116546,
+         "id": "Q116546"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P648": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL59835W",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  }
+ }
+}
