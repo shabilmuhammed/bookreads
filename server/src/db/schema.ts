@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
-export const SHELVES = ['to_read', 'reading', 'read'] as const;
-export type Shelf = (typeof SHELVES)[number];
+import { SHELVES } from '../api-types.js';
+
+export { SHELVES, type Shelf } from '../api-types.js';
 
 /** A series a book can belong to, such as Earthsea. */
 export const series = sqliteTable(

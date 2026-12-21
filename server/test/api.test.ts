@@ -128,3 +128,24 @@ describe('API token', () => {
     expect(ok.status).toBe(200);
   });
 });
+
+describe('web app', () => {
+  it('serves the built app outside /api and leaves /api alone', async () => {
+    const { mkdtempSync, writeFileSync, mkdirSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const path = await import('node:path');
+    const root = mkdtempSync(path.join(tmpdir(), 'shabil-web-'));
+    writeFileSync(path.join(root, 'index.html'), '<!doctype html><title>Shabil Reads</title>');
+    mkdirSync(path.join(root, 'assets'));
+    writeFileSync(path.join(root, 'assets', 'app-1a2b.js'), 'console.log(1)');
+    const withWeb = createApp({ library: ctx.library, lookup: lookup(), webRoot: root });
+
+    const page = await withWeb.request('/');
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('<title>Shabil Reads</title>');
+    const asset = await withWeb.request('/assets/app-1a2b.js');
+    expect(asset.headers.get('cache-control')).toContain('immutable');
+    expect((await withWeb.request('/api/nope')).status).toBe(404);
+    expect((await withWeb.request('/api/health')).status).toBe(200);
+  });
+});

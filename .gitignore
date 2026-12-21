@@ -6,3 +6,4 @@ server/data/
 *.db-shm
 .env
 coverage/
+web/dist/

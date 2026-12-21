@@ -4,8 +4,24 @@ A personal library for the books you have read, are reading and want to read. Bo
 same series stack into one card on each shelf; standalone books get their own card. A Stats
 tab counts the books you finish each year.
 
-The interface is designed first on a canvas (the screens, palette and type), and this repository
-holds the code. So far that is the API in `server/`; the web app comes next.
+The interface was designed first on a canvas (screens, palette and type). This repository holds
+the web app in `web/` (React) and the API in `server/`.
+
+## Running it
+
+```bash
+npm install
+npm run db:seed      # optional: the sample library from the design, 29 books
+npm run build        # builds the web app into web/dist
+npm start            # the app and its API on http://127.0.0.1:8787
+```
+
+While working on the code, run `npm run dev:api` and `npm run dev:web` in two terminals and open
+http://127.0.0.1:5173; Vite reloads on every change and forwards `/api` to the API.
+
+On a phone the app shows a bottom bar and sheets that slide up; on a computer, top tabs and side
+sheets. If the API has an `API_TOKEN`, the app asks for it once and keeps it in the browser.
+Books without a cover on Open Library get a stand-in cover in the palette's colours.
 
 ## Server
 
@@ -14,11 +30,8 @@ TypeScript on Node 22, with [Hono](https://hono.dev) for HTTP and SQLite through
 same code runs against a hosted [Turso](https://turso.tech) database by changing `DATABASE_URL`.
 
 ```bash
-npm install
-npm run db:seed      # optional: the sample library from the design, 29 books
-npm run dev          # http://127.0.0.1:8787/api
 npm test
-npm run typecheck
+npm run typecheck    # server and web
 ```
 
 Settings live in `server/.env` (copy `server/.env.example`). The ones that matter most:

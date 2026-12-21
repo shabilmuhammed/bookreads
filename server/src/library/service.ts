@@ -1,34 +1,21 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
-import {
-  books,
-  series,
-  seriesVolumes,
-  SHELVES,
-  type BookRow,
-  type SeriesRow,
-  type SeriesVolumeRow,
-  type Shelf,
-} from '../db/schema.js';
+import type {
+  BookDTO,
+  Card,
+  LibraryView,
+  Placement,
+  SeriesView,
+  Shelf,
+  Stats,
+  StripItem,
+  VolumeState,
+  YearStats,
+} from '../api-types.js';
+import { SHELVES } from '../api-types.js';
+import { books, series, seriesVolumes, type BookRow, type SeriesRow, type SeriesVolumeRow } from '../db/schema.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from './errors.js';
 import { datesForShelf, localDate, SHELF_LABELS, seriesNameKey } from './rules.js';
-
-export interface BookDTO {
-  id: number;
-  title: string;
-  authors: string[];
-  description: string | null;
-  coverUrl: string | null;
-  pageCount: number | null;
-  isbn13: string | null;
-  openLibraryId: string | null;
-  wikidataId: string | null;
-  shelf: Shelf;
-  addedAt: string;
-  startedAt: string | null;
-  finishedAt: string | null;
-  series: { id: number; name: string; position: number | null } | null;
-}
 
 export interface SeriesVolumeInput {
   position: number;
@@ -70,78 +57,6 @@ export interface BookPatch {
   finishedAt?: string | null;
   /** Put the book in a series by name (null takes it out of any series). */
   series?: { name: string; position: number | null } | null;
-}
-
-export type VolumeState = Shelf | 'not_added';
-
-export interface StripItem {
-  position: number | null;
-  title: string;
-  pageCount: number | null;
-  state: VolumeState;
-  bookId: number | null;
-}
-
-export interface CardSeries {
-  id: number;
-  name: string;
-  /** Positions of this card's books, front book first. */
-  positions: (number | null)[];
-  /** Number of volumes in the series, when the full list is known. */
-  total: number | null;
-  strip: StripItem[];
-}
-
-/** One card on a shelf: a standalone book, or the books of one series that sit on this shelf. */
-export interface Card {
-  key: string;
-  kind: 'book' | 'series';
-  books: BookDTO[];
-  series: CardSeries | null;
-}
-
-export interface LibraryView {
-  shelves: Record<Shelf, Card[]>;
-  counts: Record<Shelf, number> & { all: number };
-}
-
-export interface Placement {
-  shelf: Shelf;
-  series: { id: number; name: string; position: number | null; joinedStack: boolean } | null;
-  message: string;
-}
-
-export interface SeriesView {
-  id: number;
-  name: string;
-  wikidataId: string | null;
-  total: number | null;
-  counts: Record<VolumeState, number>;
-  volumes: (StripItem & { book: BookDTO | null })[];
-}
-
-export interface StatsBook {
-  id: number;
-  title: string;
-  authors: string[];
-  pageCount: number | null;
-  finishedAt: string;
-  month: number;
-}
-
-export interface YearStats {
-  year: number;
-  count: number;
-  pages: number;
-  books: StatsBook[];
-}
-
-export interface Stats {
-  currentYear: number;
-  thisYear: { year: number; count: number; pages: number; changeFromLastYear: number | null };
-  totals: { count: number; pages: number; since: number | null };
-  /** Every year from the first finished book to this year, newest first. */
-  years: YearStats[];
 }
 
 type Shelves<T> = Record<Shelf, T>;
@@ -631,12 +546,21 @@ function buildStrip(volumes: SeriesVolumeRow[], members: BookRow[]): (StripItem 
         pageCount: book?.pageCount ?? null,
         state: book ? book.shelf : 'not_added',
         bookId: book?.id ?? null,
+        openLibraryId: book?.openLibraryId ?? v.openLibraryId,
         book: book ?? null,
       };
     });
   for (const b of members) {
     if (used.has(b.id)) continue;
-    items.push({ position: b.seriesPosition, title: b.title, pageCount: b.pageCount, state: b.shelf, bookId: b.id, book: b });
+    items.push({
+      position: b.seriesPosition,
+      title: b.title,
+      pageCount: b.pageCount,
+      state: b.shelf,
+      bookId: b.id,
+      openLibraryId: b.openLibraryId,
+      book: b,
+    });
   }
   return items.sort((a, b) => (a.position ?? Number.POSITIVE_INFINITY) - (b.position ?? Number.POSITIVE_INFINITY));
 }

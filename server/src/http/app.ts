@@ -1,10 +1,11 @@
+import { serveStatic } from '@hono/node-server/serve-static';
 import { zValidator } from '@hono/zod-validator';
 import { Hono, type Context } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import * as z from 'zod';
-import { SHELVES, type Shelf } from '../db/schema.js';
+import { SHELVES, type SearchResultDTO, type Shelf } from '../api-types.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../library/errors.js';
 import type { LibraryService } from '../library/service.js';
 import { LookupError } from '../lookup/http.js';
@@ -16,6 +17,8 @@ export interface AppDeps {
   /** When set, /api routes other than /api/health need `Authorization: Bearer <token>`. */
   apiToken?: string | undefined;
   corsOrigin?: string;
+  /** Folder of the built web app (web/dist), served for every path outside /api. */
+  webRoot?: string | undefined;
 }
 
 const date = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, 'Use a YYYY-MM-DD date');
@@ -84,7 +87,7 @@ function valid<T extends z.ZodType, Target extends 'json' | 'query' | 'param'>(t
   });
 }
 
-export function createApp({ library, lookup, apiToken, corsOrigin = '*' }: AppDeps) {
+export function createApp({ library, lookup, apiToken, corsOrigin = '*', webRoot }: AppDeps) {
   const api = new Hono();
 
   api.get('/health', (c) => c.json({ ok: true }));
@@ -163,7 +166,7 @@ export function createApp({ library, lookup, apiToken, corsOrigin = '*' }: AppDe
       const results = await lookup.search(q, limit);
       const owned = await library.booksByOpenLibraryIds(results.map((r) => r.openLibraryId));
       const enriched = await Promise.all(
-        results.map(async (r) => {
+        results.map(async (r): Promise<SearchResultDTO> => {
           const mine = owned.get(r.openLibraryId);
           let librarySeries: { id: number; name: string; onShelves: Record<Shelf, number> } | null = null;
           if (r.series) {
@@ -197,6 +200,16 @@ export function createApp({ library, lookup, apiToken, corsOrigin = '*' }: AppDe
   const app = new Hono();
   app.use('/api/*', cors({ origin: corsOrigin, allowHeaders: ['Content-Type', 'Authorization'] }));
   app.route('/api', api);
+  if (webRoot) {
+    const files = serveStatic({
+      root: webRoot,
+      onFound: (path, c) => {
+        // Vite fingerprints everything under /assets, so those files never change.
+        c.header('Cache-Control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    });
+    app.get('*', (c, next) => (c.req.path.startsWith('/api/') ? next() : files(c, next)));
+  }
   app.notFound((c) => c.json({ error: 'not_found', message: 'No such route' }, 404));
   app.onError((err, c) => errorResponse(err, c));
   return app;
