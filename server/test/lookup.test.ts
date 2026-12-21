@@ -36,6 +36,26 @@ describe('Open Library', () => {
     expect(work?.description).toMatch(/^Arha's isolated existence/);
   });
 
+  it('takes the series name from English editions, not from translations', async () => {
+    const lang = (code: string) => [{ key: `/languages/${code}` }];
+    const editions = (entries: object[]) => (url: URL) => {
+      if (url.pathname === '/works/OL82560W.json') return { title: 'Harry Potter and the Goblet of Fire', authors: [] };
+      if (url.pathname === '/works/OL82560W/editions.json') return { entries };
+      return undefined;
+    };
+    const mixed = [
+      { series: ['Harry Potter, Band 4'], languages: lang('ger') },
+      { series: ['Harry Potter, Band 4'], languages: lang('ger') },
+      { series: ['Silsilat Hārī Būtir ; 4'], languages: lang('ara') },
+      { series: ['Harry Potter ; 4'], languages: lang('eng') },
+    ];
+    const ol = new OpenLibrary({ fetch: fakeFetch(editions(mixed)), userAgent });
+    expect((await ol.work('OL82560W'))?.seriesHint).toEqual({ name: 'Harry Potter', position: 4 });
+
+    const foreignOnly = new OpenLibrary({ fetch: fakeFetch(editions(mixed.slice(0, 3))), userAgent });
+    expect((await foreignOnly.work('OL82560W'))?.seriesHint).toBeNull();
+  });
+
   it('answers null for a work that does not exist', async () => {
     const ol = new OpenLibrary({ fetch: fakeFetch(openLibraryRoutes), userAgent });
     expect(await ol.work('OL1W')).toBeNull();

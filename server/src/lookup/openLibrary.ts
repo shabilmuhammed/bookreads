@@ -143,7 +143,11 @@ export class OpenLibrary {
         this.coverUrl(preferred.flatMap((e) => e.covers ?? []).find((c) => c > 0)),
       pageCount: median(preferred.map((e) => e.number_of_pages).filter((n): n is number => !!n && n > 0)),
       isbn13: firstIsbn13(preferred.flatMap((e) => e.isbn_13 ?? [])),
-      seriesHint: pickSeriesHint(entries.flatMap((e) => e.series ?? [])),
+      // Translations carry their own series names ("Harry Potter, Band"), so read English
+      // editions first, then editions with no language given, and never other languages.
+      seriesHint:
+        pickSeriesHint(english.flatMap((e) => e.series ?? [])) ??
+        pickSeriesHint(entries.filter((e) => !e.languages?.length).flatMap((e) => e.series ?? [])),
     };
   }
 }
