@@ -55,6 +55,13 @@ describe('API', () => {
     expect(await read(again)).toMatchObject({ error: 'conflict', existingId: expect.any(Number) });
   });
 
+  it('answers 409 when the Open Library book is already there from a manual entry', async () => {
+    const manual = await read(app.request('/api/books', json({ source: 'manual', title: 'The Tombs of Atuan', authors: ['Ursula K. Le Guin'] })));
+    const res = await app.request('/api/books', json({ source: 'openlibrary', openLibraryId: 'OL59801W' }));
+    expect(res.status).toBe(409);
+    expect(await read(res)).toMatchObject({ existingId: manual.book.id });
+  });
+
   it('marks search results the library already has, and the series they would join', async () => {
     await app.request('/api/books', json({ source: 'manual', title: 'A Wizard of Earthsea', series: { name: 'Earthsea', position: 1 } }));
     const res = await app.request('/api/search?q=the%20tombs%20of%20atuan&limit=3');

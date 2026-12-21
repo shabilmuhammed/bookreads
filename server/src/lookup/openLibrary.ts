@@ -159,6 +159,7 @@ export function cleanDescription(raw: Work['description']): string | null {
     .replace(/\(\[[^\]]*\]\[\d+\]\)/g, '')
     .replace(/\[([^\]]+)\]\[\d+\]/g, '$1')
     .replace(/\[([^\]]+)\]\((?:https?:)?[^)]+\)/g, '$1')
+    .replace(/(\*\*|__)(.+?)\1/g, '$2')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

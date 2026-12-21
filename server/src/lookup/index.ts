@@ -23,6 +23,11 @@ export interface SearchResult extends SearchCandidate {
   seriesChecked: boolean;
 }
 
+interface CachedSeries {
+  wikidataId: string | null;
+  series: FoundSeries | null;
+}
+
 export interface Lookup {
   search(query: string, limit: number): Promise<SearchResult[]>;
   book(openLibraryId: string): Promise<FoundBook | null>;
@@ -38,7 +43,7 @@ export interface BookLookupOptions {
 export class BookLookup implements Lookup {
   private readonly searches = new TtlCache<SearchCandidate[]>(10 * 60_000);
   private readonly works = new TtlCache<WorkDetails | null>(24 * 60 * 60_000);
-  private readonly seriesByWork = new TtlCache<{ wikidataId: string | null; series: FoundSeries | null }>(24 * 60 * 60_000);
+  private readonly seriesByWork = new TtlCache<CachedSeries>(24 * 60 * 60_000);
 
   constructor(
     private readonly openLibrary: OpenLibrary,
@@ -53,19 +58,31 @@ export class BookLookup implements Lookup {
       candidates = await this.openLibrary.search(query, limit);
       this.searches.set(key, candidates);
     }
-    const checks = this.opts.seriesChecksPerSearch ?? 5;
-    const budget = this.opts.searchSeriesBudgetMs ?? 4000;
-    const outOfTime = Symbol('timeout');
-    const deadline = new Promise<typeof outOfTime>((resolve) => setTimeout(() => resolve(outOfTime), budget).unref?.());
 
-    return Promise.all(
-      candidates.map(async (c, i) => {
-        if (i >= checks) return { ...c, series: null, seriesChecked: false };
-        const found = await Promise.race([this.wikidataSeries(c.openLibraryId), deadline]);
-        if (found === outOfTime) return { ...c, series: null, seriesChecked: false };
-        return { ...c, series: found.series, seriesChecked: true };
-      }),
-    );
+    const known = new Map<string, CachedSeries>();
+    const missing: string[] = [];
+    for (const c of candidates.slice(0, this.opts.seriesChecksPerSearch ?? 6)) {
+      const cached = this.seriesByWork.get(c.openLibraryId);
+      if (cached) known.set(c.openLibraryId, cached);
+      else missing.push(c.openLibraryId);
+    }
+    if (missing.length > 0) {
+      const outOfTime = Symbol('timeout');
+      const budget = this.opts.searchSeriesBudgetMs ?? 4000;
+      let timer: NodeJS.Timeout | undefined;
+      const deadline = new Promise<typeof outOfTime>((resolve) => {
+        timer = setTimeout(() => resolve(outOfTime), budget);
+      });
+      // A batch that misses the deadline keeps going and fills the cache for the next search.
+      const found = await Promise.race([this.wikidataBatch(missing), deadline]);
+      clearTimeout(timer);
+      if (found !== outOfTime && found) for (const [id, value] of found) known.set(id, value);
+    }
+
+    return candidates.map((c) => {
+      const hit = known.get(c.openLibraryId);
+      return { ...c, series: hit?.series ?? null, seriesChecked: !!hit };
+    });
   }
 
   /**
@@ -90,28 +107,32 @@ export class BookLookup implements Lookup {
   }
 
   /** Wikidata's answer for one work. A failed lookup counts as "no series" and is not cached. */
-  private async wikidataSeries(openLibraryId: string): Promise<{ wikidataId: string | null; series: FoundSeries | null }> {
+  private async wikidataSeries(openLibraryId: string): Promise<CachedSeries> {
     const cached = this.seriesByWork.get(openLibraryId);
     if (cached) return cached;
+    const found = await this.wikidataBatch([openLibraryId]);
+    return found?.get(openLibraryId) ?? { wikidataId: null, series: null };
+  }
+
+  /** Wikidata's answers for several works, cached one by one. Null when Wikidata could not answer. */
+  private async wikidataBatch(openLibraryIds: string[]): Promise<Map<string, CachedSeries> | null> {
     try {
-      const found = await this.wikidata.seriesForOpenLibraryWork(openLibraryId);
-      const result = found
-        ? {
-            wikidataId: found.bookWikidataId,
-            series: {
-              name: found.name,
-              position: found.position,
-              wikidataId: found.wikidataId,
-              volumes: found.volumes,
-              source: 'wikidata' as const,
-            },
-          }
-        : { wikidataId: null, series: null };
-      this.seriesByWork.set(openLibraryId, result);
-      return result;
+      const found = await this.wikidata.seriesForOpenLibraryWorks(openLibraryIds);
+      const out = new Map<string, CachedSeries>();
+      for (const [id, { bookWikidataId, series }] of found) {
+        const value: CachedSeries = {
+          wikidataId: bookWikidataId,
+          series: series
+            ? { name: series.name, position: series.position, wikidataId: series.wikidataId, volumes: series.volumes, source: 'wikidata' }
+            : null,
+        };
+        this.seriesByWork.set(id, value);
+        out.set(id, value);
+      }
+      return out;
     } catch (err) {
-      console.warn(`Series lookup for ${openLibraryId} failed: ${(err as Error).message}`);
-      return { wikidataId: null, series: null };
+      console.warn(`Series lookup failed: ${(err as Error).message}`);
+      return null;
     }
   }
 }

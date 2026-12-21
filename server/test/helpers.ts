@@ -59,21 +59,37 @@ export const openLibraryRoutes: Route = (url) => {
   return undefined;
 };
 
-/** Wikidata API routes for The Tombs of Atuan and the Earthsea series. */
+type FixtureEntity = { claims?: Record<string, { mainsnak?: { datavalue?: { value?: unknown } } }[]> };
+
+/** The values a fixture entity holds for a property: strings, or item ids. */
+function claimValues(entity: FixtureEntity, property: string): string[] {
+  return (entity.claims?.[property] ?? []).flatMap((st) => {
+    const v = st.mainsnak?.datavalue?.value;
+    if (typeof v === 'string') return [v];
+    if (v && typeof v === 'object' && typeof (v as { id?: unknown }).id === 'string') return [(v as { id: string }).id];
+    return [];
+  });
+}
+
+/**
+ * Wikidata API routes for the Earthsea series, answered from real items (wd-entities-earthsea.json).
+ * `haswbstatement:P=V|P=W` searches return the items holding any of those statements.
+ */
 export const wikidataRoutes: Route = (url) => {
   if (url.host !== 'www.wikidata.org') return undefined;
   const p = url.searchParams;
-  if (p.get('action') === 'query' && p.get('srsearch') === 'haswbstatement:P648=OL59801W') {
-    return fixture('wd-search-P648-OL59801W.json');
+  const all = (fixture('wd-entities-earthsea.json') as { entities: Record<string, FixtureEntity> }).entities;
+  if (p.get('action') === 'query') {
+    const wanted = (p.get('srsearch') ?? '')
+      .replace(/^haswbstatement:/, '')
+      .split('|')
+      .map((pair) => pair.split('=') as [string, string]);
+    const hits = Object.keys(all).filter((id) => wanted.some(([prop, value]) => claimValues(all[id]!, prop).includes(value)));
+    return { batchcomplete: true, query: { search: hits.map((title, pageid) => ({ ns: 0, title, pageid })) } };
   }
-  if (p.get('action') === 'query' && p.get('srsearch') === 'haswbstatement:P179=Q116546') {
-    return fixture('wd-search-P179-Q116546.json');
-  }
-  if (p.get('action') === 'query') return { batchcomplete: true, query: { search: [] } };
   if (p.get('action') === 'wbgetentities') {
-    const all = fixture('wd-entities-earthsea.json') as { entities: Record<string, unknown> };
     const ids = (p.get('ids') ?? '').split('|');
-    return { entities: Object.fromEntries(ids.filter((id) => all.entities[id]).map((id) => [id, all.entities[id]])) };
+    return { entities: Object.fromEntries(ids.filter((id) => all[id]).map((id) => [id, all[id]])) };
   }
   return undefined;
 };

@@ -45,6 +45,9 @@ describe('Open Library', () => {
     const raw = 'A wizard returns.\r\n\r\n([source][1])\r\n\r\n----------\r\n**Contains**\r\n\r\n  [1]: https://example.org';
     expect(cleanDescription(raw)).toBe('A wizard returns.');
     expect(cleanDescription({ value: 'Plain [text][2] here.' })).toBe('Plain text here.');
+    expect(cleanDescription('**A SEASON OF ENDINGS HAS BEGUN.**\n\nIt starts with the great red rift.')).toBe(
+      'A SEASON OF ENDINGS HAS BEGUN.\n\nIt starts with the great red rift.',
+    );
   });
 });
 
@@ -60,7 +63,7 @@ describe('Wikidata', () => {
       [4, 'Tehanu'],
       [5, 'The Other Wind'],
     ]);
-    expect(found!.volumes[0]!.openLibraryId).toBe('OL19287594W');
+    expect(found!.volumes[0]!.openLibraryId).toBe('OL59852W');
   });
 
   it('answers null for a book in no series', async () => {
@@ -112,5 +115,45 @@ describe('BookLookup', () => {
     });
     const results = await lookup.search('the tombs of atuan', 3);
     expect(results.every((r) => !r.seriesChecked && r.series === null)).toBe(true);
+  });
+});
+
+describe('Wikidata manners', () => {
+  it('sends one request at a time, and looks up several books in one search', async () => {
+    const inner = fakeFetch(wikidataRoutes);
+    let inFlight = 0;
+    let most = 0;
+    const fetch = async (input: string, init?: RequestInit) => {
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      try {
+        return await inner(input, init);
+      } finally {
+        inFlight -= 1;
+      }
+    };
+    const wd = new Wikidata({ fetch, userAgent });
+    const found = await wd.seriesForOpenLibraryWorks(['OL59801W', 'OL59855W', 'OL1W']);
+    expect(most).toBe(1);
+    expect([...found].map(([id, f]) => [id, f.series?.position ?? null])).toEqual([
+      ['OL59801W', 2],
+      ['OL59855W', 3],
+      ['OL1W', null],
+    ]);
+    const searches = inner.calls.filter((u) => u.includes('haswbstatement%3AP648'));
+    expect(searches).toHaveLength(1);
+  });
+
+  it('stays quiet for as long as a 429 asks, without calling again', async () => {
+    let calls = 0;
+    const fetch = async () => {
+      calls += 1;
+      return new Response('', { status: 429, headers: { 'Retry-After': '42' } });
+    };
+    const wd = new Wikidata({ fetch, userAgent });
+    await expect(wd.seriesForOpenLibraryWork('OL59801W')).rejects.toMatchObject({ status: 429, retryAfterMs: 42_000 });
+    await expect(wd.seriesForOpenLibraryWork('OL59801W')).rejects.toMatchObject({ status: 429 });
+    expect(calls).toBe(1);
   });
 });

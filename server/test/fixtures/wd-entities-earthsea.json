@@ -37,12 +37,12 @@
        "datatype": "wikibase-item"
       },
       "type": "statement",
-      "rank": "normal",
       "qualifiers": {
        "P1545": [
         {
          "snaktype": "value",
          "property": "P1545",
+         "hash": "2a1ced1dca90648ea7e306acbadd74fc81a10722",
          "datavalue": {
           "value": "1",
           "type": "string"
@@ -50,7 +50,8 @@
          "datatype": "string"
         }
        ]
-      }
+      },
+      "rank": "normal"
      }
     ],
     "P648": [
@@ -59,7 +60,7 @@
        "snaktype": "value",
        "property": "P648",
        "datavalue": {
-        "value": "OL19287594W",
+        "value": "OL59852W",
         "type": "string"
        },
        "datatype": "external-id"
@@ -85,125 +86,7 @@
        "snaktype": "value",
        "property": "P648",
        "datavalue": {
-        "value": "OL59852W",
-        "type": "string"
-       },
-       "datatype": "external-id"
-      },
-      "type": "statement",
-      "rank": "normal"
-     }
-    ]
-   }
-  },
-  "Q2070380": {
-   "type": "item",
-   "id": "Q2070380",
-   "labels": {
-    "en": {
-     "language": "en",
-     "value": "The Tombs of Atuan"
-    }
-   },
-   "claims": {
-    "P179": [
-     {
-      "mainsnak": {
-       "snaktype": "value",
-       "property": "P179",
-       "datavalue": {
-        "value": {
-         "entity-type": "item",
-         "numeric-id": 116546,
-         "id": "Q116546"
-        },
-        "type": "wikibase-entityid"
-       },
-       "datatype": "wikibase-item"
-      },
-      "type": "statement",
-      "rank": "normal",
-      "qualifiers": {
-       "P1545": [
-        {
-         "snaktype": "value",
-         "property": "P1545",
-         "datavalue": {
-          "value": "2",
-          "type": "string"
-         },
-         "datatype": "string"
-        }
-       ]
-      }
-     }
-    ],
-    "P648": [
-     {
-      "mainsnak": {
-       "snaktype": "value",
-       "property": "P648",
-       "datavalue": {
-        "value": "OL59801W",
-        "type": "string"
-       },
-       "datatype": "external-id"
-      },
-      "type": "statement",
-      "rank": "normal"
-     }
-    ]
-   }
-  },
-  "Q2288175": {
-   "type": "item",
-   "id": "Q2288175",
-   "labels": {
-    "en": {
-     "language": "en",
-     "value": "The Farthest Shore"
-    }
-   },
-   "claims": {
-    "P179": [
-     {
-      "mainsnak": {
-       "snaktype": "value",
-       "property": "P179",
-       "datavalue": {
-        "value": {
-         "entity-type": "item",
-         "numeric-id": 116546,
-         "id": "Q116546"
-        },
-        "type": "wikibase-entityid"
-       },
-       "datatype": "wikibase-item"
-      },
-      "type": "statement",
-      "rank": "normal",
-      "qualifiers": {
-       "P1545": [
-        {
-         "snaktype": "value",
-         "property": "P1545",
-         "datavalue": {
-          "value": "3",
-          "type": "string"
-         },
-         "datatype": "string"
-        }
-       ]
-      }
-     }
-    ],
-    "P648": [
-     {
-      "mainsnak": {
-       "snaktype": "value",
-       "property": "P648",
-       "datavalue": {
-        "value": "OL59855W",
+        "value": "OL19287594W",
         "type": "string"
        },
        "datatype": "external-id"
@@ -240,12 +123,12 @@
        "datatype": "wikibase-item"
       },
       "type": "statement",
-      "rank": "normal",
       "qualifiers": {
        "P1545": [
         {
          "snaktype": "value",
          "property": "P1545",
+         "hash": "cbff8d4b3b7b35f905ef3147a7a6cb88845a774f",
          "datavalue": {
           "value": "4",
           "type": "string"
@@ -253,7 +136,8 @@
          "datatype": "string"
         }
        ]
-      }
+      },
+      "rank": "normal"
      }
     ],
     "P648": [
@@ -262,7 +146,7 @@
        "snaktype": "value",
        "property": "P648",
        "datavalue": {
-        "value": "OL20102714W",
+        "value": "OL59847W",
         "type": "string"
        },
        "datatype": "external-id"
@@ -275,7 +159,188 @@
        "snaktype": "value",
        "property": "P648",
        "datavalue": {
-        "value": "OL59847W",
+        "value": "OL20102714W",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q2499675": {
+   "type": "item",
+   "id": "Q2499675",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Tales from Earthsea"
+    }
+   },
+   "claims": {
+    "P179": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 116546,
+         "id": "Q116546"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "qualifiers": {},
+      "rank": "normal"
+     }
+    ],
+    "P648": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL12459925M",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q2070380": {
+   "type": "item",
+   "id": "Q2070380",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "The Tombs of Atuan"
+    }
+   },
+   "claims": {
+    "P179": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 116546,
+         "id": "Q116546"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "qualifiers": {
+       "P1545": [
+        {
+         "snaktype": "value",
+         "property": "P1545",
+         "hash": "7241753c62a310cf84895620ea82250dcea65835",
+         "datavalue": {
+          "value": "2",
+          "type": "string"
+         },
+         "datatype": "string"
+        }
+       ]
+      },
+      "rank": "normal"
+     }
+    ],
+    "P648": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL59801W",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL20513676W",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "qualifiers": {},
+      "rank": "deprecated"
+     }
+    ]
+   }
+  },
+  "Q2288175": {
+   "type": "item",
+   "id": "Q2288175",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "The Farthest Shore"
+    }
+   },
+   "claims": {
+    "P179": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 116546,
+         "id": "Q116546"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "qualifiers": {
+       "P1545": [
+        {
+         "snaktype": "value",
+         "property": "P1545",
+         "hash": "0e979f28bf306fefdcd352b4eb8dee5da2153a6d",
+         "datavalue": {
+          "value": "3",
+          "type": "string"
+         },
+         "datatype": "string"
+        }
+       ]
+      },
+      "rank": "normal"
+     }
+    ],
+    "P648": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL59855W",
         "type": "string"
        },
        "datatype": "external-id"
@@ -312,12 +377,12 @@
        "datatype": "wikibase-item"
       },
       "type": "statement",
-      "rank": "normal",
       "qualifiers": {
        "P1545": [
         {
          "snaktype": "value",
          "property": "P1545",
+         "hash": "ea4583c18f699186700d21642b477a2dc1d345c8",
          "datavalue": {
           "value": "5",
           "type": "string"
@@ -325,7 +390,8 @@
          "datatype": "string"
         }
        ]
-      }
+      },
+      "rank": "normal"
      }
     ],
     "P648": [
@@ -345,13 +411,13 @@
     ]
    }
   },
-  "Q7974010": {
+  "Q7761805": {
    "type": "item",
-   "id": "Q7974010",
+   "id": "Q7761805",
    "labels": {
     "en": {
      "language": "en",
-     "value": "Tales from Earthsea"
+     "value": "The Rule of Names"
     }
    },
    "claims": {
@@ -373,17 +439,79 @@
       "type": "statement",
       "rank": "normal"
      }
-    ],
+    ]
+   }
+  },
+  "Q7775798": {
+   "type": "item",
+   "id": "Q7775798",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "The Word of Unbinding"
+    }
+   },
+   "claims": {
+    "P179": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 116546,
+         "id": "Q116546"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q126895339": {
+   "type": "item",
+   "id": "Q126895339",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "The Books of Earthsea"
+    }
+   },
+   "claims": {
     "P648": [
      {
       "mainsnak": {
        "snaktype": "value",
        "property": "P648",
        "datavalue": {
-        "value": "OL59835W",
+        "value": "OL20132736W",
         "type": "string"
        },
        "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P179": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P179",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 116546,
+         "id": "Q116546"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
       },
       "type": "statement",
       "rank": "normal"

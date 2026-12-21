@@ -230,11 +230,27 @@ export class LibraryService {
     return (await this.db.select().from(books).where(eq(books.openLibraryId, openLibraryId)).limit(1))[0] ?? null;
   }
 
-  async addBook(input: NewBook): Promise<{ book: BookDTO; placement: Placement }> {
+  /** A book already in the library with this Open Library id, or with the same title by the same author. */
+  async findDuplicate(input: { title: string; authors: string[]; openLibraryId?: string | null }): Promise<BookRow | null> {
     if (input.openLibraryId) {
-      const existing = await this.findByOpenLibraryId(input.openLibraryId);
-      if (existing) throw new ConflictError(`${existing.title} is already in your library`, existing.id);
+      const byId = await this.findByOpenLibraryId(input.openLibraryId);
+      if (byId) return byId;
     }
+    const titleKey = bookTitleKey(input.title);
+    const authorKeys = new Set(input.authors.map(personKey));
+    const rows = await this.db.select().from(books);
+    return (
+      rows.find(
+        (r) =>
+          bookTitleKey(r.title) === titleKey &&
+          (authorKeys.size === 0 || r.authors.length === 0 || r.authors.some((a) => authorKeys.has(personKey(a)))),
+      ) ?? null
+    );
+  }
+
+  async addBook(input: NewBook): Promise<{ book: BookDTO; placement: Placement }> {
+    const existing = await this.findDuplicate(input);
+    if (existing) throw new ConflictError(`${existing.title} is already in your library`, existing.id);
     const { iso, today } = this.stamp();
     const seriesRow = input.series ? await this.upsertSeries(input.series) : null;
     const dates = datesForShelf(
@@ -569,7 +585,8 @@ function placementFor(book: BookDTO, joinedStack: boolean): Placement {
   if (!book.series) {
     return { shelf: book.shelf, series: null, message: `${book.title} has its own card in ${shelfLabel}.` };
   }
-  const { name } = book.series;
+  // "your Broken Earth stack" reads better than "your The Broken Earth stack".
+  const name = book.series.name.replace(/^the\s+/i, '');
   return {
     shelf: book.shelf,
     series: { ...book.series, joinedStack },
@@ -626,4 +643,25 @@ function buildStrip(volumes: SeriesVolumeRow[], members: BookRow[]): (StripItem 
 
 function sumPages(rows: BookRow[]): number {
   return rows.reduce((total, r) => total + (r.pageCount ?? 0), 0);
+}
+
+/** Title for duplicate checks: case, punctuation, accents and a leading article ignored. */
+function bookTitleKey(title: string): string {
+  return title
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[’'`]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/^(the|a|an) /, '');
+}
+
+/** An author's name for duplicate checks: "N. K. Jemisin" and "N.K. Jemisin" match. */
+function personKey(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z]+/g, '');
 }

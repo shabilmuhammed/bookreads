@@ -57,6 +57,23 @@ describe('adding books', () => {
     await expect(library.addBook(book)).rejects.toBeInstanceOf(ConflictError);
   });
 
+  it('refuses a book already there under the same title and author, however it is written', async () => {
+    const first = await library.addBook({ title: 'The Fifth Season', authors: ['N. K. Jemisin'], shelf: 'read', finishedAt: '2025-08-15' });
+    await expect(
+      library.addBook({ title: 'Fifth Season', authors: ['N.K. Jemisin'], shelf: 'to_read', openLibraryId: 'OL17363125W' }),
+    ).rejects.toMatchObject({ existingId: first.book.id });
+    // Same title, different author: a different book.
+    await expect(library.addBook({ title: 'The Fifth Season', authors: ['Someone Else'], shelf: 'to_read' })).resolves.toBeTruthy();
+  });
+
+  it('drops a leading "The" from the series name in the message', async () => {
+    await library.addBook({ title: 'The Obelisk Gate', authors: [], shelf: 'to_read', series: { name: 'The Broken Earth', position: 2 } });
+    const { placement } = await library.addBook({
+      title: 'The Stone Sky', authors: [], shelf: 'to_read', series: { name: 'The Broken Earth', position: 3 },
+    });
+    expect(placement.message).toBe('The Stone Sky joined your Broken Earth stack in To read.');
+  });
+
   it('stamps today as the finish date for a book added straight to Read', async () => {
     const { book } = await library.addBook({ title: 'Beloved', authors: ['Toni Morrison'], shelf: 'read' });
     expect(book.finishedAt).toBe('2026-12-21');

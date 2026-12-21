@@ -5,11 +5,15 @@ export class LookupError extends Error {
     readonly provider: string,
     message: string,
     readonly status?: number,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown; retryAfterMs?: number },
   ) {
     super(message, options);
     this.name = 'LookupError';
+    this.retryAfterMs = options?.retryAfterMs;
   }
+
+  /** How long the service asked us to wait, when it answered 429 Too Many Requests. */
+  readonly retryAfterMs: number | undefined;
 }
 
 /** GETs JSON from an outside service. A 404 comes back as null; any other failure throws LookupError. */
@@ -28,6 +32,12 @@ export async function getJson<T>(
     throw new LookupError(opts.provider, `${opts.provider} did not answer`, undefined, { cause: err });
   }
   if (res.status === 404) return null;
+  if (res.status === 429) {
+    const seconds = Number(res.headers.get('retry-after'));
+    throw new LookupError(opts.provider, `${opts.provider} asked us to slow down`, 429, {
+      retryAfterMs: Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 60_000,
+    });
+  }
   if (!res.ok) throw new LookupError(opts.provider, `${opts.provider} answered ${res.status}`, res.status);
   try {
     return (await res.json()) as T;

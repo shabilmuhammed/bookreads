@@ -121,6 +121,8 @@ export function createApp({ library, lookup, apiToken, corsOrigin = '*' }: AppDe
     if (existing) throw new ConflictError(`${existing.title} is already in your library`, existing.id);
     const found = await lookup.book(body.openLibraryId);
     if (!found) throw new NotFoundError('That book on Open Library');
+    const sameBook = await library.findDuplicate(found);
+    if (sameBook) throw new ConflictError(`${sameBook.title} is already in your library`, sameBook.id);
     const { series, ...details } = found;
     const result = await library.addBook({
       ...details,

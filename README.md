@@ -28,7 +28,7 @@ Settings live in `server/.env` (copy `server/.env.example`). The ones that matte
 | `PORT`, `HOST` | `8787`, `127.0.0.1` | Where the API listens. |
 | `DATABASE_URL` | `file:server/data/shabil-reads.db` | A local file, or a `libsql://` Turso URL with `DATABASE_AUTH_TOKEN`. |
 | `API_TOKEN` | unset | When set, every route except `/api/health` needs `Authorization: Bearer <token>`. Set it before the API is reachable from anywhere but your own machine. |
-| `LOOKUP_USER_AGENT` | generic | Wikidata and Open Library ask apps to identify themselves; adding a contact address here is polite. |
+| `LOOKUP_USER_AGENT` | generic | Wikidata and Open Library ask apps to identify themselves. Wikimedia's policy asks for a contact address, and requests without one get stricter rate limits, so add one here. |
 | `TZ` | system | The time zone used when a book is stamped as started or finished today. |
 
 Behind an HTTPS proxy, run Node with `NODE_USE_ENV_PROXY=1` so outgoing lookups use it.
@@ -36,9 +36,12 @@ Behind an HTTPS proxy, run Node with `NODE_USE_ENV_PROXY=1` so outgoing lookups 
 ### Where book data comes from
 
 - **Search, covers, overviews and page counts:** [Open Library](https://openlibrary.org).
-- **Series:** [Wikidata](https://www.wikidata.org). The book's item (matched by its Open Library
-  id) says which series it belongs to and its number in it, and the series' other numbered
-  members fill in the volumes you have not added yet.
+- **Series:** [Wikidata](https://www.wikidata.org), through its regular API at
+  `www.wikidata.org`. The book's item (matched by its Open Library id) says which series it
+  belongs to and its number in it, and the series' other numbered members fill in the volumes you
+  have not added yet. Requests go out one at a time, as Wikimedia asks, and a search checks the
+  series of its top six results in two requests. If Wikidata answers "too many requests", the
+  server stops asking for as long as it is told to and uses the fallback below meanwhile.
 - **When Wikidata has nothing:** the series most of the book's Open Library editions name, such as
   "Earthsea Cycle (2)". Publisher lines like "Penguin classics" are left out.
 - **Manual entry** works for anything neither source knows, including putting a book in a series
@@ -60,6 +63,9 @@ All routes are under `/api` and speak JSON.
 | `GET /stats` | Books and pages finished per year, from the first finished book to this year, with this year's change from last year. |
 | `GET /search?q=&limit=` | Open Library results, with the series of the top few, whether you already have each book, and how many books of its series you already have on each shelf. |
 | `GET /health` | `{ "ok": true }`, never behind the token. |
+
+Duplicates are refused with 409: the same Open Library work, or the same title by the same
+author, however either is written.
 
 Errors come back as `{ "error": "<code>", "message": … }` with status 400 (`invalid_request`, plus
 `issues` per field), 401, 404 (`not_found`), 409 (`conflict`, with `existingId`) or 502

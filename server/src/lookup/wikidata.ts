@@ -1,4 +1,4 @@
-import { getJson, TtlCache, type FetchLike } from './http.js';
+import { getJson, LookupError, TtlCache, type FetchLike } from './http.js';
 
 export interface WikidataVolume {
   position: number;
@@ -13,6 +13,12 @@ export interface WikidataSeries {
   position: number | null;
   bookWikidataId: string;
   volumes: WikidataVolume[];
+}
+
+/** What Wikidata says about one Open Library work: its item, if it has one, and its series. */
+export interface WorkSeries {
+  bookWikidataId: string | null;
+  series: WikidataSeries | null;
 }
 
 interface SearchResponse {
@@ -46,8 +52,6 @@ export interface WikidataOptions {
   userAgent: string;
   endpoint?: string;
   timeoutMs?: number;
-  /** How many requests may be in flight at once. */
-  concurrency?: number;
 }
 
 const QID = /^Q\d+$/;
@@ -60,41 +64,51 @@ const OPEN_LIBRARY_ID = 'P648';
  * Finds the series a book belongs to through Wikidata's API: the item whose Open Library id
  * (P648) is the work, its "part of the series" (P179) statement and that statement's
  * "series ordinal" (P1545), then every numbered member of the same series.
+ *
+ * Wikimedia asks API clients to send one request at a time, and answers bursts with
+ * 429 Too Many Requests; after one, this client stays quiet for as long as it was asked to.
  */
 export class Wikidata {
   private readonly endpoint: string;
-  private active = 0;
-  private readonly waiting: (() => void)[] = [];
+  private queue: Promise<unknown> = Promise.resolve();
+  private quietUntil = 0;
   private readonly volumeCache = new TtlCache<{ name: string; volumes: WikidataVolume[] }>(24 * 60 * 60_000);
 
   constructor(private readonly opts: WikidataOptions) {
     this.endpoint = opts.endpoint ?? 'https://www.wikidata.org/w/api.php';
   }
 
-  private async api<T>(params: Record<string, string>): Promise<T | null> {
-    const limit = this.opts.concurrency ?? 4;
-    if (this.active >= limit) await new Promise<void>((resolve) => this.waiting.push(resolve));
-    this.active += 1;
-    try {
+  /** Runs requests strictly one after another. */
+  private api<T>(params: Record<string, string>): Promise<T | null> {
+    const run = async () => {
+      if (Date.now() < this.quietUntil) {
+        throw new LookupError('Wikidata', 'Wikidata asked us to slow down', 429);
+      }
       const query = new URLSearchParams({ ...params, format: 'json', formatversion: '2' });
-      return await getJson<T>(this.opts.fetch, `${this.endpoint}?${query}`, {
-        provider: 'Wikidata',
-        userAgent: this.opts.userAgent,
-        timeoutMs: this.opts.timeoutMs ?? 6000,
-      });
-    } finally {
-      this.active -= 1;
-      this.waiting.shift()?.();
-    }
+      try {
+        return await getJson<T>(this.opts.fetch, `${this.endpoint}?${query}`, {
+          provider: 'Wikidata',
+          userAgent: this.opts.userAgent,
+          timeoutMs: this.opts.timeoutMs ?? 6000,
+        });
+      } catch (err) {
+        if (err instanceof LookupError && err.retryAfterMs) this.quietUntil = Date.now() + err.retryAfterMs;
+        throw err;
+      }
+    };
+    const next = this.queue.then(run, run);
+    this.queue = next.catch(() => undefined);
+    return next;
   }
 
-  /** Items that carry a statement, found through the search index (`haswbstatement`). */
-  private async itemsWith(property: string, value: string, limit: number): Promise<string[]> {
+  /** Items carrying any of the given statements, through the search index (`haswbstatement`). */
+  private async itemsWith(property: string, values: string[], limit: number): Promise<string[]> {
+    if (values.length === 0) return [];
     const res = await this.api<SearchResponse>({
       action: 'query',
       list: 'search',
-      srsearch: `haswbstatement:${property}=${value}`,
-      srlimit: String(limit),
+      srsearch: `haswbstatement:${values.map((v) => `${property}=${v}`).join('|')}`,
+      srlimit: String(Math.min(limit, 50)),
       srprop: '',
     });
     return (res?.query?.search ?? []).map((r) => r.title ?? '').filter((t) => QID.test(t));
@@ -115,24 +129,46 @@ export class Wikidata {
   }
 
   async seriesForOpenLibraryWork(workId: string): Promise<WikidataSeries | null> {
-    if (!OL_WORK.test(workId)) return null;
-    const found = await this.itemsWith(OPEN_LIBRARY_ID, workId, 3);
-    if (found.length === 0) return null;
-    const entities = await this.entities(found);
+    return (await this.seriesForOpenLibraryWorks([workId])).get(workId)?.series ?? null;
+  }
 
-    for (const id of found) {
-      const statement = bestSeriesStatement(entities[id]);
-      if (!statement) continue;
-      const { name, volumes } = await this.seriesVolumes(statement.seriesId);
-      return {
-        wikidataId: statement.seriesId,
-        name,
-        position: statement.position ?? volumes.find((v) => v.wikidataId === id)?.position ?? null,
-        bookWikidataId: id,
-        volumes,
-      };
+  /**
+   * The series of several works at once: one search finds all their items and one request reads
+   * them, then each series' volumes are read once (and cached), however many works share it.
+   */
+  async seriesForOpenLibraryWorks(workIds: string[]): Promise<Map<string, WorkSeries>> {
+    const ids = [...new Set(workIds.filter((w) => OL_WORK.test(w)))];
+    const result = new Map<string, WorkSeries>(ids.map((w) => [w, { bookWikidataId: null, series: null }]));
+    const items = await this.itemsWith(OPEN_LIBRARY_ID, ids, ids.length * 3);
+    if (items.length === 0) return result;
+    const entities = await this.entities(items);
+
+    const statementByWork = new Map<string, { item: string; seriesId: string; position: number | null }>();
+    for (const item of items) {
+      const entity = entities[item];
+      const works = stringValues(entity, OPEN_LIBRARY_ID).filter((v) => result.has(v));
+      const statement = bestSeriesStatement(entity);
+      for (const work of works) {
+        if (statement && !statementByWork.has(work)) statementByWork.set(work, { item, ...statement });
+        const entry = result.get(work)!;
+        if (!entry.bookWikidataId || statement) entry.bookWikidataId = item;
+      }
     }
-    return null;
+
+    for (const [work, statement] of statementByWork) {
+      const { name, volumes } = await this.seriesVolumes(statement.seriesId);
+      result.set(work, {
+        bookWikidataId: statement.item,
+        series: {
+          wikidataId: statement.seriesId,
+          name,
+          position: statement.position ?? volumes.find((v) => v.wikidataId === statement.item)?.position ?? null,
+          bookWikidataId: statement.item,
+          volumes,
+        },
+      });
+    }
+    return result;
   }
 
   /** A series' name and its numbered members, one per position. */
@@ -140,7 +176,7 @@ export class Wikidata {
     if (!QID.test(seriesId)) return { name: seriesId, volumes: [] };
     const cached = this.volumeCache.get(seriesId);
     if (cached) return cached;
-    const members = await this.itemsWith(PART_OF_SERIES, seriesId, 50);
+    const members = await this.itemsWith(PART_OF_SERIES, [seriesId], 50);
     const entities = await this.entities([seriesId, ...members.filter((m) => m !== seriesId)]);
 
     const byPosition = new Map<number, WikidataVolume>();
@@ -169,12 +205,14 @@ export class Wikidata {
   }
 }
 
-/** The book's series statement: a numbered one if there is one, preferred rank first. */
+/** The book's series statement: preferred rank first, then a numbered one. */
 export function bestSeriesStatement(entity: Entity | undefined): { seriesId: string; position: number | null } | null {
   const candidates = statements(entity, PART_OF_SERIES)
     .map((st) => ({ seriesId: entityValue(st.mainsnak), position: ordinal(st), preferred: st.rank === 'preferred' }))
     .filter((c): c is { seriesId: string; position: number | null; preferred: boolean } => !!c.seriesId);
-  candidates.sort((a, b) => Number(b.preferred) - Number(a.preferred) || Number(b.position !== null) - Number(a.position !== null));
+  candidates.sort(
+    (a, b) => Number(b.preferred) - Number(a.preferred) || Number(b.position !== null) - Number(a.position !== null),
+  );
   const best = candidates[0];
   return best ? { seriesId: best.seriesId, position: best.position } : null;
 }
@@ -195,7 +233,7 @@ function entityValue(snak: Snak | undefined): string | null {
   return typeof id === 'string' && QID.test(id) ? id : null;
 }
 
-function stringValues(entity: Entity, property: string): string[] {
+function stringValues(entity: Entity | undefined, property: string): string[] {
   return statements(entity, property).flatMap((st) => {
     const value = st.mainsnak?.snaktype === 'value' ? st.mainsnak.datavalue?.value : undefined;
     return typeof value === 'string' ? [value] : [];
