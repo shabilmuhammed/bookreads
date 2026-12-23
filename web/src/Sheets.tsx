@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, type BookDTO, type SearchResultDTO, type SeriesView, type Shelf } from './api';
-import { finishedLine, SHELF_LABELS, SHELF_ORDER, seriesCaption, today } from './format';
+import { finishedLine, plain, SHELF_LABELS, SHELF_ORDER, seriesCaption, today } from './format';
 import { BackIcon, ChevronDown, CloseIcon, PlusIcon, SearchIcon } from './Icons';
 import { Jacket, Strip, Thumb } from './Library';
+import { OwlFace } from './Owl';
 
 export interface Actions {
   move: (book: { id: number; title: string }, shelf: Shelf) => Promise<void>;
@@ -48,9 +49,7 @@ const CloseButton = ({ onClose }: { onClose: () => void }) => (
 
 function Loading() {
   return (
-    <div className="loading-dots" aria-label="Loading" role="status">
-      <span /><span /><span />
-    </div>
+    <div className="peek" aria-label="Loading" role="status"><OwlFace size={72} /></div>
   );
 }
 
@@ -104,12 +103,12 @@ export function BookSheet({
       {!book && !error && <Loading />}
       {book && (
         <>
-          <div className="bk-head">
+          <div className={`bk-head s-${book.shelf}`}>
             <Jacket book={{ title: book.title, authors: book.authors, coverUrl: book.coverUrl, seriesId: book.series?.id ?? null }} />
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 8, paddingBottom: 4 }}>
+            <div className="bk-id">
               <h2 id="bk-title">{book.title}</h2>
-              <p className="muted" style={{ margin: 0, fontSize: 15.5, fontWeight: 500 }}>{book.authors.join(', ')}</p>
-              {book.shelf === 'read' && <p className="muted" style={{ margin: 0, fontSize: 14.5 }}>{finishedLine(book.finishedAt)}</p>}
+              <p>{book.authors.join(', ')}</p>
+              {book.shelf === 'read' && <p>{finishedLine(book.finishedAt)}</p>}
               {book.coverSource === 'google' && book.googleBooksId && (
                 <a
                   className="credit"
@@ -126,7 +125,7 @@ export function BookSheet({
             <div className="series" style={{ marginTop: 22 }}>
               {series && <Strip name={series.name} strip={series.volumes} />}
               <p className="cap">
-                {seriesCaption([book.series.position], series?.total ?? null)} · <em>{book.series.name}</em>
+                {seriesCaption([book.series.position], series?.total ?? null)} · {book.series.name}
               </p>
               {!onBack && (
                 <button className="textbtn" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => onSeries(book.series!.id)}>
@@ -135,7 +134,7 @@ export function BookSheet({
               )}
             </div>
           )}
-          {book.description && <p className="bk-about">{book.description}</p>}
+          {book.description && <p className="bk-about">{plain(book.description)}</p>}
           <p className="lab" id="bk-shelf" style={{ marginTop: book.description ? 0 : 26 }}>Shelf</p>
           <div className="seg" role="group" aria-labelledby="bk-shelf">
             {SHELF_ORDER.map((s) => (
@@ -202,7 +201,7 @@ export function SeriesSheet({
   return (
     <Sheet labelledBy="sr-title" onClose={onClose}>
       <div className="sheet-top">
-        {author.length > 0 && <p className="muted" style={{ margin: 0, fontSize: 14.5, fontWeight: 500 }}>Series by {author.join(', ')}</p>}
+        {author.length > 0 && <p className="muted by">Series by {author.join(', ')}</p>}
         <CloseButton onClose={onClose} />
       </div>
       {error && <p className="empty">{error}</p>}
@@ -213,7 +212,7 @@ export function SeriesSheet({
           <div style={{ marginTop: 24 }}>
             <Strip name={series.name} strip={series.volumes} big />
           </div>
-          <p className="cap" style={{ marginTop: 12, fontSize: 14.5, fontWeight: 500 }}>
+          <p className="cap" style={{ marginTop: 14 }}>
             {series.volumes.length} books: {summary}
           </p>
           <ul className="legend" aria-hidden="true">

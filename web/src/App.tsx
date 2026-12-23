@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api, ApiError, token, type BookDTO, type Card, type LibraryView, type Shelf, type Stats } from './api';
 import { SHELF_LABELS } from './format';
-import { PlusIcon, SearchIcon, SpinesMark, StatsIcon } from './Icons';
-import { LibraryBands } from './Library';
+import { BooksIcon, PlusIcon, SearchIcon, TreeIcon } from './Icons';
+import { LibraryPage } from './Library';
+import { owlLines, useNight } from './nest';
+import { Owl, OwlArt, OwlFace } from './Owl';
+import { MoonIcon, SunIcon } from './Scene';
 import { AddSheet, BookSheet, SeriesSheet, type Actions } from './Sheets';
 import { StatsView } from './Stats';
 
@@ -15,9 +18,19 @@ type SheetState =
 
 const viewFromHash = (): View => (window.location.hash === '#/stats' ? 'stats' : 'library');
 
+/** A handful of leaves drifts down when you finish a book. */
+const Leaves = () => (
+  <div className="falling" aria-hidden="true">
+    {Array.from({ length: 16 }, (_, i) => <i key={i} style={{ '--i': i, '--x': `${(i * 61) % 100}%`, '--d': `${((i * 7) % 10) / 9}s` } as CSSProperties} />)}
+  </div>
+);
+
 export function App() {
   const [view, setViewState] = useState<View>(viewFromHash);
-  const [shelf, setShelf] = useState<Shelf | 'all'>('all');
+  const [night, setNight] = useNight();
+  const [party, setParty] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const page = useRef<HTMLDivElement>(null);
   const [library, setLibrary] = useState<LibraryView | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [problem, setProblem] = useState<{ kind: 'token' | 'offline'; message: string } | null>(null);
@@ -114,7 +127,8 @@ export function App() {
     move: (book, s) =>
       change(async () => {
         await api.update(book.id, { shelf: s });
-        notify(`${book.title} moved to ${SHELF_LABELS[s]}.`, book.id);
+        if (s === 'read') setParty((n) => n + 1);
+        notify(s === 'read' ? `${book.title} is finished and on the shelf.` : s === 'reading' ? `${book.title} is on the branch. Happy reading.` : `${book.title} moved to ${SHELF_LABELS[s]}.`, book.id);
       }),
     setFinished: (book, date) =>
       change(async () => {
@@ -156,31 +170,20 @@ export function App() {
 
   if (problem?.kind === 'token') return <TokenGate message={problem.message} onSaved={load} />;
 
-  const counts = library?.counts;
-  const chips: { id: Shelf | 'all'; label: string; n: number; key?: string }[] = counts
-    ? [
-        { id: 'all', label: 'All', n: counts.all },
-        { id: 'reading', label: 'Reading', n: counts.reading, key: '#96D1AA' },
-        { id: 'to_read', label: 'To read', n: counts.to_read, key: '#ECF7F2' },
-        { id: 'read', label: 'Read', n: counts.read, key: '#112F2C' },
-      ]
-    : [];
+  const reading = library?.counts.reading ?? 0;
+  const mood = night ? 'awake' : reading === 0 ? 'asleep' : 'drowsy';
 
   return (
-    <div className="root">
-      <div className="app" inert={sheet !== null}>
+    <div className={`root ${night ? 'night' : 'day'}`}>
+      <div className={`app on-${view}`} ref={page} inert={sheet !== null}>
         <header className="wrap head">
-          <a className="mark" href="#/" style={{ color: 'inherit', textDecoration: 'none' }} aria-label="Shabil Reads, library">
-            <SpinesMark />
+          <a className="mark" href="#/" aria-label="Shabil Reads, library">
+            <OwlFace size={44} />
             <span>Shabil Reads</span>
           </a>
           <nav className="views" aria-label="Views">
-            <button className="view" type="button" aria-pressed={view === 'library'} onClick={() => setView('library')}>
-              <SpinesMark width={16} accent={false} /> <span>Library</span>
-            </button>
-            <button className="view" type="button" aria-pressed={view === 'stats'} onClick={() => setView('stats')}>
-              <StatsIcon /> <span>Stats</span>
-            </button>
+            <button type="button" aria-pressed={view === 'library'} onClick={() => setView('library')}><BooksIcon /><span>Library</span></button>
+            <button type="button" aria-pressed={view === 'stats'} onClick={() => setView('stats')}><TreeIcon /><span>Stats</span></button>
           </nav>
           <form
             className="find"
@@ -192,14 +195,17 @@ export function App() {
           >
             <SearchIcon />
             <label htmlFor="hq" className="vh">Add a book by title, author or ISBN</label>
-            <input id="hq" type="text" placeholder="Add a book: title, author or ISBN" value={headerQuery} onChange={(e) => setHeaderQuery(e.target.value)} />
-            <button className="btn" type="submit"><PlusIcon />Add</button>
+            <input id="hq" type="text" placeholder="Title, author or ISBN" value={headerQuery} onChange={(e) => setHeaderQuery(e.target.value)} />
+            <button className="btn small" type="submit"><PlusIcon />Add</button>
           </form>
-          <button className="btn add-short" type="button" onClick={openAdd}><PlusIcon />Add</button>
+          <button className="sunmoon" type="button" aria-label={night ? 'Switch to day' : 'Switch to night'} onClick={() => setNight(!night)}>
+            <span key={String(night)}>{night ? <MoonIcon /> : <SunIcon />}</span>
+          </button>
         </header>
 
         {problem?.kind === 'offline' && (
           <div className="state">
+            <div className="state-owl"><OwlArt mood="asleep" /></div>
             <h2>The library is not answering</h2>
             <p>{problem.message} Check that the server is running, then try again.</p>
             <button className="btn" type="button" onClick={() => void load()}>Try again</button>
@@ -207,47 +213,38 @@ export function App() {
         )}
 
         {!problem && !library && (
-          <div className="state">
-            <div className="loading-dots" role="status" aria-label="Opening your library"><span /><span /><span /></div>
-          </div>
+          <div className="state"><div className="peek" role="status" aria-label="Opening your library"><OwlFace size={96} /></div></div>
         )}
 
         {!problem && library && view === 'library' && (
-          <>
-            {counts!.all > 0 && (
-              <div className="wrap chips" role="group" aria-label="Shelves">
-                {chips.map((c) => (
-                  <button key={c.id} className="chip" type="button" aria-pressed={shelf === c.id} onClick={() => setShelf(c.id)}>
-                    {c.key ? <span className="key" style={{ background: c.key }} /> : <SpinesMark width={15} />}
-                    <span>{c.label}</span>
-                    <span className="n">{c.n}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <LibraryBands library={library} shelf={shelf} justAdded={justAdded} onOpen={openCard} onFinish={finish} onAdd={openAdd} />
-            {counts!.all > 0 && (
-              <footer className="wrap credits">
-                Covers from <a href="https://openlibrary.org" target="_blank" rel="noreferrer">Open Library</a> and{' '}
-                <a href="https://books.google.com" target="_blank" rel="noreferrer">Google Books</a>
-              </footer>
-            )}
-          </>
+          <LibraryPage
+            library={library}
+            picked={picked}
+            onPick={setPicked}
+            justAdded={justAdded}
+            onOpen={openCard}
+            onBook={(id) => setSheet({ kind: 'book', id, fromSeries: null })}
+            onFinish={finish}
+            onStart={(b) => actions.move(b, 'reading')}
+            onAdd={openAdd}
+          />
         )}
-
         {!problem && stats && view === 'stats' && (
           <StatsView stats={stats} onOpenBook={(id) => setSheet({ kind: 'book', id, fromSeries: null })} />
         )}
+        {!problem && library && (
+          <footer className="wrap credits">
+            Covers from <a href="https://openlibrary.org" target="_blank" rel="noreferrer">Open Library</a> and{' '}
+            <a href="https://books.google.com" target="_blank" rel="noreferrer">Google Books</a>
+          </footer>
+        )}
+
+        {!problem && library && <Owl key={view} host={page} mood={mood} lines={owlLines(library, stats, picked)} cheer={toast?.n ?? 0} />}
 
         <nav className="tabbar" aria-label="Views">
-          <button className="tb" type="button" aria-pressed={view === 'library'} onClick={() => setView('library')}>
-            <SpinesMark width={21} accent={false} />
-            <span>Library</span>
-          </button>
-          <button className="tb" type="button" aria-pressed={view === 'stats'} onClick={() => setView('stats')}>
-            <StatsIcon size={22} />
-            <span>Stats</span>
-          </button>
+          <button type="button" aria-pressed={view === 'library'} onClick={() => setView('library')}><BooksIcon size={24} /><span>Library</span></button>
+          <button className="tab-add" type="button" aria-label="Add a book" onClick={openAdd}><PlusIcon size={26} /></button>
+          <button type="button" aria-pressed={view === 'stats'} onClick={() => setView('stats')}><TreeIcon size={24} /><span>Stats</span></button>
         </nav>
       </div>
 
@@ -279,10 +276,11 @@ export function App() {
         />
       )}
 
+      {party > 0 && <Leaves key={party} />}
       <div aria-live="polite" role="status">
         {toast && (
           <div className="toast" key={toast.n}>
-            <span className="dot" aria-hidden="true" />
+            <span className="toast-owl"><OwlFace size={46} /></span>
             <span>{toast.text}</span>
           </div>
         )}
@@ -294,9 +292,9 @@ export function App() {
 function TokenGate({ message, onSaved }: { message: string; onSaved: () => Promise<void> }) {
   const [value, setValue] = useState('');
   return (
-    <div className="root">
+    <div className="root day">
       <div className="state">
-        <SpinesMark width={40} />
+        <OwlFace size={96} />
         <h2>Shabil Reads</h2>
         <p>{message}</p>
         <form

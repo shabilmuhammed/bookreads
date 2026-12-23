@@ -26,7 +26,9 @@ export function seriesCaption(positions: (number | null)[], total: number | null
   if (known.length === 0) return 'In the series';
   const of = total ? ` of ${total}` : '';
   if (known.length === 1) return `Book ${known[0]}${of}`;
-  return `Books ${known.slice(0, -1).join(', ')} and ${known[known.length - 1]}${of}`;
+  const last = known[known.length - 1]!;
+  const run = known.length > 2 && known.every((p, i) => i === 0 || p === known[i - 1]! + 1);
+  return run ? `Books ${known[0]} to ${last}${of}` : `Books ${known.slice(0, -1).join(', ')} and ${last}${of}`;
 }
 
 export function spineClass(state: VolumeState): string {
@@ -44,17 +46,15 @@ export function stripLabel(name: string, strip: { position: number | null; state
   return `${name}: ${strip.map((s) => `${s.position !== null ? `book ${s.position}` : 'a book'} ${STATE_WORDS[s.state]}`).join(', ')}`;
 }
 
-/** Wada colours for cover stand-ins: [field, type, mark]. Every pair reads at 3:1 or better. */
+/** Colours for cover stand-ins: [field, type, mark]. Every pair reads at 4.5:1 or better. */
 const C = {
-  paper: '#ECF7F2', dsg: '#112F2C', slate: '#34454C', cob: '#96D1AA', tq: '#B5DECC', gp: '#F48067',
-  oo: '#D6B43E', ol: '#837E31', vi: '#4F4086', pp: '#B71F57', gb: '#099197', sb: '#97ACC8',
-  rg: '#788860', lgy: '#C7D14F', sea: '#00B49B', ca: '#78CDD0',
+  ink: '#241A4D', paper: '#FFF6DC', mint: '#A6E8C8', sun: '#FFC629', sea: '#00866B', sky: '#7CD3E8',
+  berry: '#C2265F', violet: '#5B48B5', orange: '#FF9A3D', lime: '#CFE05A', rose: '#FFB3C7',
 };
 const COMBOS: [string, string, string][] = [
-  [C.dsg, C.paper, C.cob], [C.pp, C.paper, C.oo], [C.gp, C.dsg, C.lgy], [C.slate, C.paper, C.cob],
-  [C.vi, C.paper, C.gp], [C.sea, C.dsg, C.paper], [C.ol, C.paper, C.oo], [C.rg, C.dsg, C.lgy],
-  [C.paper, C.dsg, C.gp], [C.oo, C.dsg, C.pp], [C.ca, C.dsg, C.vi], [C.lgy, C.dsg, C.gp],
-  [C.tq, C.dsg, C.slate], [C.sb, C.dsg, C.gp], [C.cob, C.dsg, C.gp], [C.gb, C.dsg, C.lgy],
+  [C.berry, C.paper, C.sun], [C.sea, C.paper, C.lime], [C.sky, C.ink, C.berry], [C.orange, C.ink, C.paper],
+  [C.violet, C.paper, C.rose], [C.lime, C.ink, C.violet], [C.rose, C.ink, C.berry], [C.sun, C.ink, C.sea],
+  [C.paper, C.ink, C.orange], [C.mint, C.ink, C.berry], [C.ink, C.paper, C.sun],
 ];
 const LAYOUTS = ['v1', 'v2', 'v3', 'v4'] as const;
 
@@ -71,16 +71,40 @@ export interface JacketLook {
   layout: (typeof LAYOUTS)[number];
 }
 
-/**
- * A stand-in cover for a book with no cover image. Books of one series share a layout;
- * `avoid` keeps the cover from vanishing into the shelf colour behind it.
- */
-export function jacketLook(title: string, seriesId: number | null, avoid?: string): JacketLook {
+/** A stand-in cover for a book with no cover image. Books of one series share a layout. */
+export function jacketLook(title: string, seriesId: number | null): JacketLook {
   const h = hash(title);
-  let combo = COMBOS[h % COMBOS.length]!;
-  if (avoid && combo[0].toLowerCase() === avoid.toLowerCase()) combo = COMBOS[(h + 5) % COMBOS.length]!;
+  const combo = COMBOS[h % COMBOS.length]!;
   const layout = LAYOUTS[seriesId !== null ? seriesId % LAYOUTS.length : (h >>> 4) % LAYOUTS.length]!;
   return { bg: combo[0], fg: combo[1], mark: combo[2], layout };
 }
 
-export const BAND_COLOURS: Record<Shelf, string> = { reading: '#96D1AA', to_read: '#ECF7F2', read: '#112F2C' };
+/** A series' spines all wear one colour, so the set reads as a set. */
+export function spineLook(seriesId: number): { bg: string; fg: string; mark: string } {
+  const sets = [COMBOS[0]!, COMBOS[7]!, COMBOS[1]!, COMBOS[3]!, COMBOS[2]!, COMBOS[5]!, COMBOS[6]!];
+  const [bg, fg, mark] = sets[seriesId % sets.length]!;
+  return { bg, fg, mark };
+}
+
+/** How thick a book stands on the shelf, from its page count. */
+export const thickness = (pages: number | null) => Math.round(24 + Math.min(Math.max((pages ?? 320) - 150, 0), 800) / 38);
+
+/** "Harry Potter and the Goblet of Fire" on a Harry Potter spine only needs "Goblet of Fire". */
+export function spineTitle(title: string, series: string): string {
+  const name = series.replace(/^the\s+/i, '');
+  if (title.toLowerCase().startsWith(name.toLowerCase())) {
+    const rest = title.slice(name.length).replace(/^[\s:,–-]+/, '').replace(/^and the\s+/i, '');
+    if (rest.length > 2) return rest;
+  }
+  return title;
+}
+
+/** Overviews from Open Library sometimes keep their Markdown emphasis. */
+export const plain = (text: string) => text.replace(/(\*{1,2}|_{1,2})(\S(?:.*?\S)?)\1/g, '$2');
+
+/** Day 1 is the day the book was started. */
+export function dayOf(startedAt: string | null): number | null {
+  if (!startedAt) return null;
+  const n = Math.round((Date.parse(today()) - Date.parse(startedAt.slice(0, 10))) / 86_400_000) + 1;
+  return n >= 1 ? n : null;
+}
