@@ -78,6 +78,18 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
 
 // ---------- book ----------
 
+/** The overview. A long one is cut short, so the shelf buttons stay near the top. */
+function About({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 520;
+  return (
+    <div className="bk-about">
+      <p className={long && !open ? 'cut' : undefined}>{text}</p>
+      {long && <button className="textbtn" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Read more'}</button>}
+    </div>
+  );
+}
+
 export function BookSheet({
   id, shelves, version, actions, onClose, onBack, onSeries,
 }: {
@@ -140,7 +152,7 @@ export function BookSheet({
               )}
             </div>
           )}
-          {book.description && <p className="bk-about">{plain(book.description)}</p>}
+          {book.description && <About text={plain(book.description)} />}
           <p className="lab" id="bk-shelf" style={{ marginTop: book.description ? 0 : 26 }}>Shelf</p>
           <div className="seg" role="group" aria-labelledby="bk-shelf">
             {SHELF_ORDER.map((s) => (

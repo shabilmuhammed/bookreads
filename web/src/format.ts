@@ -99,8 +99,14 @@ export function spineTitle(title: string, series: string): string {
   return title;
 }
 
-/** Overviews from Open Library sometimes keep their Markdown emphasis. */
-export const plain = (text: string) => text.replace(/(\*{1,2}|_{1,2})(\S(?:.*?\S)?)\1/g, '$2');
+/** Overviews from Open Library sometimes keep their Markdown, and end in a bare "(source)". */
+export const plain = (text: string) =>
+  text
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^[-*]\s+/gm, '• ')
+    .replace(/(\*{1,2}|_{1,2})(\S(?:.*?\S)?)\1/g, '$2')
+    .replace(/\s*(?:\(source\)|\n\s*source)\s*$/i, '')
+    .trim();
 
 /** Day 1 is the day the book was started. */
 export function dayOf(startedAt: string | null): number | null {
