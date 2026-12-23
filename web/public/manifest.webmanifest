@@ -1,0 +1,28 @@
+{
+  "id": "/",
+  "name": "Shabil Reads",
+  "short_name": "Shabil Reads",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#A6E8C8",
+  "theme_color": "#A6E8C8",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
