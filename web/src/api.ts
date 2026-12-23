@@ -23,7 +23,7 @@ export type {
   YearStats,
 } from '../../server/src/api-types';
 
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
+export const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 const TOKEN_KEY = 'shabil-reads-token';
 
 export class ApiError extends Error {
@@ -31,7 +31,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly body: ApiErrorBody,
   ) {
-    super(body.message ?? `The server answered ${status}`);
+    super(body.message ?? `The server answered ${status}.`);
   }
 }
 

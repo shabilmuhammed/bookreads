@@ -9,8 +9,9 @@ import { SHELVES, type SearchResultDTO, type Shelf } from '../api-types.js';
 import { checkCovers } from '../library/covers.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../library/errors.js';
 import type { LibraryService } from '../library/service.js';
-import { LookupError } from '../lookup/http.js';
+import { LookupError, type FetchLike } from '../lookup/http.js';
 import type { Lookup } from '../lookup/index.js';
+import { openLibraryCover } from './cover.js';
 
 export interface AppDeps {
   library: LibraryService;
@@ -18,6 +19,8 @@ export interface AppDeps {
   /** When set, /api routes other than /api/health need `Authorization: Bearer <token>`. */
   apiToken?: string | undefined;
   corsOrigin?: string;
+  /** Used to fetch Open Library covers. */
+  fetch?: FetchLike;
   /** Folder of the built web app (web/dist), served for every path outside /api. */
   webRoot?: string | undefined;
 }
@@ -88,7 +91,7 @@ function valid<T extends z.ZodType, Target extends 'json' | 'query' | 'param'>(t
   });
 }
 
-export function createApp({ library, lookup, apiToken, corsOrigin = '*', webRoot }: AppDeps) {
+export function createApp({ library, lookup, apiToken, corsOrigin = '*', fetch = globalThis.fetch, webRoot }: AppDeps) {
   const api = new Hono();
 
   api.get('/health', (c) => c.json({ ok: true }));
@@ -212,6 +215,7 @@ export function createApp({ library, lookup, apiToken, corsOrigin = '*', webRoot
   const app = new Hono();
   app.use('/api/*', cors({ origin: corsOrigin, allowHeaders: ['Content-Type', 'Authorization'] }));
   app.route('/api', api);
+  app.get('/covers/ol/:file{\\d+\\.jpg}', (c) => openLibraryCover(c.req.param('file').slice(0, -4), fetch));
   if (webRoot) {
     const files = serveStatic({
       root: webRoot,

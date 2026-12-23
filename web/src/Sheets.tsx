@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, type BookDTO, type SearchResultDTO, type SeriesView, type Shelf } from './api';
+import type { Shelves } from './shelves';
 import { finishedLine, plain, SHELF_LABELS, SHELF_ORDER, seriesCaption, today } from './format';
 import { BackIcon, ChevronDown, CloseIcon, PlusIcon, SearchIcon } from './Icons';
 import { Jacket, Strip, Thumb } from './Library';
@@ -19,7 +20,16 @@ function Sheet({ labelledBy, onClose, children }: { labelledBy: string; onClose:
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus() ?? ref.current?.querySelector<HTMLElement>('button')?.focus();
-    return () => before?.focus?.();
+    // The page behind stays put. Making up for the scrollbar keeps it from jumping sideways.
+    const page = document.documentElement;
+    const bar = window.innerWidth - page.clientWidth;
+    page.style.overflow = 'hidden';
+    if (bar > 0) document.body.style.paddingRight = `${bar}px`;
+    return () => {
+      page.style.overflow = '';
+      document.body.style.paddingRight = '';
+      before?.focus?.({ preventScroll: true });
+    };
   }, []);
   return (
     <>
@@ -34,18 +44,15 @@ function Sheet({ labelledBy, onClose, children }: { labelledBy: string; onClose:
         }}
       >
         <div className="grab" aria-hidden="true" />
+        <div className="closer">
+          <button className="iconbtn" type="button" aria-label="Close" onClick={onClose}><CloseIcon /></button>
+        </div>
         {children}
       </div>
       <button className="scrim" type="button" aria-label="Close" tabIndex={-1} onClick={onClose} />
     </>
   );
 }
-
-const CloseButton = ({ onClose }: { onClose: () => void }) => (
-  <button className="iconbtn" type="button" aria-label="Close" onClick={onClose} style={{ marginLeft: 'auto' }}>
-    <CloseIcon />
-  </button>
-);
 
 function Loading() {
   return (
@@ -72,20 +79,20 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
 // ---------- book ----------
 
 export function BookSheet({
-  id, version, actions, onClose, onBack, onSeries,
+  id, shelves, version, actions, onClose, onBack, onSeries,
 }: {
   id: number;
+  shelves: Shelves;
   version: number;
   actions: Actions;
   onClose: () => void;
   onBack: (() => void) | null;
   onSeries: (seriesId: number) => void;
 }) {
-  const { data: book, error } = useLoad(() => api.book(id), [id, version]);
-  const { data: series } = useLoad<SeriesView | null>(
-    () => (book?.series ? api.series(book.series.id) : Promise.resolve(null)),
-    [book?.series?.id, version],
-  );
+  const known = shelves.books.get(id);
+  const { data: fetched, error } = useLoad<BookDTO | null>(() => (known ? Promise.resolve(null) : api.book(id)), [id, version, !known]);
+  const book = known ?? fetched;
+  const series = book?.series ? shelves.series.get(book.series.id) : undefined;
   const [confirming, setConfirming] = useState(false);
 
   return (
@@ -97,14 +104,13 @@ export function BookSheet({
             {book.series.name.replace(/^the\s+/i, '')}
           </button>
         )}
-        <CloseButton onClose={onClose} />
       </div>
-      {error && <p className="empty">{error}</p>}
+      {error && !book && <p className="empty">{error}</p>}
       {!book && !error && <Loading />}
       {book && (
         <>
           <div className={`bk-head s-${book.shelf}`}>
-            <Jacket book={{ title: book.title, authors: book.authors, coverUrl: book.coverUrl, seriesId: book.series?.id ?? null }} />
+            <Jacket book={{ title: book.title, authors: book.authors, coverUrl: book.coverUrl, seriesId: book.series?.id ?? null }} now />
             <div className="bk-id">
               <h2 id="bk-title">{book.title}</h2>
               <p>{book.authors.join(', ')}</p>
@@ -177,15 +183,18 @@ export function BookSheet({
 // ---------- series ----------
 
 export function SeriesSheet({
-  id, version, actions, onClose, onBook,
+  id, shelves, version, actions, onClose, onBook,
 }: {
   id: number;
+  shelves: Shelves;
   version: number;
   actions: Actions;
   onClose: () => void;
   onBook: (bookId: number) => void;
 }) {
-  const { data: series, error } = useLoad(() => api.series(id), [id, version]);
+  const known = shelves.series.get(id);
+  const { data: fetched, error } = useLoad<SeriesView | null>(() => (known ? Promise.resolve(null) : api.series(id)), [id, version, !known]);
+  const series = known ?? fetched;
   const author = series?.volumes.find((v) => v.book)?.book?.authors ?? [];
   const summary = series
     ? [
@@ -202,9 +211,8 @@ export function SeriesSheet({
     <Sheet labelledBy="sr-title" onClose={onClose}>
       <div className="sheet-top">
         {author.length > 0 && <p className="muted by">Series by {author.join(', ')}</p>}
-        <CloseButton onClose={onClose} />
       </div>
-      {error && <p className="empty">{error}</p>}
+      {error && !series && <p className="empty">{error}</p>}
       {!series && !error && <Loading />}
       {series && (
         <>
@@ -349,7 +357,6 @@ export function AddSheet({
     <Sheet labelledBy="add-title" onClose={onClose}>
       <div className="sheet-top">
         <h2 id="add-title">Add a book</h2>
-        <CloseButton onClose={onClose} />
       </div>
       <label className="lab" htmlFor="add-q">Title, author or ISBN</label>
       <div className="field">

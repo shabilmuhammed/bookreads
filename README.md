@@ -97,3 +97,11 @@ The live copy runs on Vercel as project `shabil-reads`. `vercel.json` builds the
 Vercel Functions keep no files, so the SQLite database is one file in a private Vercel Blob store (`shabil-reads-library`). Each function instance keeps a copy in `/tmp`, downloads it again when its ETag changes, and writes it back after every change, only if the ETag still matches. That suits one person's library; it is not built for many people editing at once.
 
 Settings on the project: `BLOB_READ_WRITE_TOKEN` (set by the Blob store), `API_TOKEN` (the app asks for it once per browser before showing the library), `CORS_ORIGIN`.
+
+## How covers stay fast
+
+- Book and series panels open from the library already on the page, without another request.
+- Once the library has loaded, the browser quietly downloads the covers that are not on screen yet (skipped when the reader has asked to save data).
+- Open Library covers are served from `/covers/ol/<id>.jpg` (`api/cover.ts`), because their own address forwards to archive.org, which is slow. Vercel's CDN and the browser keep each one for a year.
+- Google Books covers load straight from Google. Google marks them private with a one-day limit, so only the reader's browser keeps them, never this server.
+- The last library is kept in the browser and shown at once on the next visit while the fresh one loads.

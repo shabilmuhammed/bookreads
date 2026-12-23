@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { api, ApiError, token, type BookDTO, type Card, type LibraryView, type Shelf, type Stats } from './api';
 import { SHELF_LABELS } from './format';
 import { BooksIcon, PlusIcon, SearchIcon, TreeIcon } from './Icons';
@@ -6,6 +6,8 @@ import { LibraryPage } from './Library';
 import { owlLines, useNight } from './nest';
 import { Owl, OwlArt, OwlFace } from './Owl';
 import { MoonIcon, SunIcon } from './Scene';
+import { warmCovers } from './covers';
+import { indexShelves, keepShelves, lastShelves } from './shelves';
 import { AddSheet, BookSheet, SeriesSheet, type Actions } from './Sheets';
 import { StatsView } from './Stats';
 
@@ -31,8 +33,12 @@ export function App() {
   const [party, setParty] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const page = useRef<HTMLDivElement>(null);
-  const [library, setLibrary] = useState<LibraryView | null>(null);
-  const [stats, setStats] = useState<Stats | null>(null);
+  const [kept] = useState(lastShelves);
+  const [library, setLibrary] = useState<LibraryView | null>(kept?.library ?? null);
+  const [stats, setStats] = useState<Stats | null>(kept?.stats ?? null);
+  /** True once the server has answered, so what is on screen is not from last time. */
+  const [fresh, setFresh] = useState(false);
+  const asked = useRef(0);
   const [problem, setProblem] = useState<{ kind: 'token' | 'offline'; message: string } | null>(null);
   const [sheet, setSheet] = useState<SheetState>(null);
   const [toast, setToast] = useState<{ n: number; text: string } | null>(null);
@@ -52,17 +58,22 @@ export function App() {
   };
 
   const fail = useCallback((e: unknown) => {
+    if (e instanceof ApiError && e.status === 401) keepShelves(null);
     if (e instanceof ApiError && e.status === 401) setProblem({ kind: 'token', message: 'This library is locked. Enter its access token.' });
-    else if (e instanceof ApiError && e.status === 0) setProblem({ kind: 'offline', message: e.message });
+    else if (e instanceof ApiError) setProblem({ kind: 'offline', message: e.message });
     else throw e;
   }, []);
 
   const load = useCallback(async () => {
+    const turn = ++asked.current;
     try {
       const [lib, st] = await Promise.all([api.library(), api.stats()]);
+      setProblem(null);
+      setFresh(true);
+      if (turn !== asked.current) return; // A newer request is on its way; let that one win.
       setLibrary(lib);
       setStats(st);
-      setProblem(null);
+      keepShelves({ library: lib, stats: st });
     } catch (e) {
       fail(e);
     }
@@ -75,22 +86,27 @@ export function App() {
   // Once the library is on screen, let the server look for better covers a few books at a
   // time, and show each batch as it lands. Stops when nothing is left or nothing changes.
   const coverCheck = useRef(false);
-  const libraryShown = library !== null;
   useEffect(() => {
-    if (!libraryShown || coverCheck.current) return;
+    if (!fresh || coverCheck.current) return;
     coverCheck.current = true;
     void (async () => {
       try {
         for (let round = 0; round < 20; round++) {
           const { checked, remaining } = await api.checkCovers();
-          if (checked > 0) setLibrary(await api.library());
+          if (checked > 0) await load();
           if (checked === 0 || remaining === 0) break;
         }
       } catch {
         // Covers are a nicety; the library works without them.
       }
     })();
-  }, [libraryShown]);
+  }, [fresh, load]);
+
+  const shelves = useMemo(() => indexShelves(library), [library]);
+  // Covers behind spines and further down the page are fetched ahead of time, so opening a book is instant.
+  useEffect(() => {
+    if (fresh) warmCovers([...shelves.books.values()].map((b) => b.coverUrl));
+  }, [fresh, shelves]);
 
   const notify = (text: string, bookId?: number) => {
     clearTimeout(toastTimer.current);
@@ -181,6 +197,7 @@ export function App() {
             <OwlFace size={44} />
             <span>Shabil Reads</span>
           </a>
+          <h1 className="vh">{view === 'stats' ? 'Reading stats' : 'Library'}</h1>
           <nav className="views" aria-label="Views">
             <button type="button" aria-pressed={view === 'library'} onClick={() => setView('library')}><BooksIcon /><span>Library</span></button>
             <button type="button" aria-pressed={view === 'stats'} onClick={() => setView('stats')}><TreeIcon /><span>Stats</span></button>
@@ -203,7 +220,7 @@ export function App() {
           </button>
         </header>
 
-        {problem?.kind === 'offline' && (
+        {problem?.kind === 'offline' && !library && (
           <div className="state">
             <div className="state-owl"><OwlArt mood="asleep" /></div>
             <h2>The library is not answering</h2>
@@ -216,7 +233,12 @@ export function App() {
           <div className="state"><div className="peek" role="status" aria-label="Opening your library"><OwlFace size={96} /></div></div>
         )}
 
-        {!problem && library && view === 'library' && (
+        {problem?.kind === 'offline' && library && (
+          <p className="wrap notice" role="alert">
+            These are your shelves from last time. {problem.message} <button className="textbtn" type="button" onClick={() => void load()}>Try again</button>
+          </p>
+        )}
+        {library && view === 'library' && (
           <LibraryPage
             library={library}
             picked={picked}
@@ -229,17 +251,17 @@ export function App() {
             onAdd={openAdd}
           />
         )}
-        {!problem && stats && view === 'stats' && (
+        {stats && view === 'stats' && (
           <StatsView stats={stats} onOpenBook={(id) => setSheet({ kind: 'book', id, fromSeries: null })} />
         )}
-        {!problem && library && (
+        {library && (
           <footer className="wrap credits">
             Covers from <a href="https://openlibrary.org" target="_blank" rel="noreferrer">Open Library</a> and{' '}
             <a href="https://books.google.com" target="_blank" rel="noreferrer">Google Books</a>
           </footer>
         )}
 
-        {!problem && library && <Owl key={view} host={page} mood={mood} lines={owlLines(library, stats, picked)} cheer={toast?.n ?? 0} />}
+        {library && <Owl key={view} host={page} mood={mood} lines={owlLines(library, stats, picked)} cheer={toast?.n ?? 0} />}
 
         <nav className="tabbar" aria-label="Views">
           <button type="button" aria-pressed={view === 'library'} onClick={() => setView('library')}><BooksIcon size={24} /><span>Library</span></button>
@@ -250,7 +272,9 @@ export function App() {
 
       {sheet?.kind === 'book' && (
         <BookSheet
+          key={sheet.id}
           id={sheet.id}
+          shelves={shelves}
           version={version}
           actions={actions}
           onClose={() => setSheet(null)}
@@ -260,7 +284,9 @@ export function App() {
       )}
       {sheet?.kind === 'series' && (
         <SeriesSheet
+          key={sheet.id}
           id={sheet.id}
+          shelves={shelves}
           version={version}
           actions={actions}
           onClose={() => setSheet(null)}

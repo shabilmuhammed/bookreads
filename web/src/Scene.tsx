@@ -6,7 +6,7 @@ const Cloud = ({ className, width }: { className: string; width: number }) => (
   </svg>
 );
 
-const STARS = [[43, 14], [49, 34], [57, 9], [66, 24], [73, 7], [79, 40], [85, 13], [91, 31], [96, 9], [38, 7], [46, 55], [97, 52]] as const;
+const STARS = [[43, 14], [49, 34], [57, 9], [66, 24], [73, 7], [79, 40], [85, 13], [91, 31], [96, 9], [38, 7], [97, 52]] as const;
 
 /** The sky over the Reading branch: sun and clouds by day, moon and stars by night. */
 export function Sky() {

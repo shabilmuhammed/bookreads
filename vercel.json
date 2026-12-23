@@ -8,9 +8,16 @@
     "api/index.ts": {
       "includeFiles": "server/drizzle/**",
       "maxDuration": 30
+    },
+    "api/cover.ts": {
+      "maxDuration": 30
     }
   },
   "rewrites": [
+    {
+      "source": "/covers/ol/:id(\\d{1,12}).jpg",
+      "destination": "/api/cover?id=:id"
+    },
     {
       "source": "/api/(.*)",
       "destination": "/api?__route=$1"

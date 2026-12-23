@@ -172,3 +172,44 @@ describe('cover checks', () => {
     expect(asked).toBe(1);
   });
 });
+
+describe('Open Library covers', () => {
+  const withFetch = (answer: () => Response | Promise<Response>) => {
+    const asked: string[] = [];
+    const fetch = async (url: string) => {
+      asked.push(url);
+      return answer();
+    };
+    return { asked, app: createApp({ library: ctx.library, lookup: lookup(), fetch }) };
+  };
+
+  it('serves a cover from here with a year of caching', async () => {
+    const { app: a, asked } = withFetch(() => new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } }));
+    const res = await a.request('/covers/ol/15105883.jpg');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/jpeg');
+    expect(res.headers.get('cache-control')).toMatch(/max-age=31536000.*immutable/);
+    expect((await res.arrayBuffer()).byteLength).toBe(3);
+    expect(asked).toEqual(['https://covers.openlibrary.org/b/id/15105883-L.jpg?default=false']);
+  });
+
+  it('never caches a failure', async () => {
+    for (const answer of [
+      () => new Response('no', { status: 404 }),
+      () => new Response('<html>', { headers: { 'content-type': 'text/html' } }),
+      () => Promise.reject(new Error('down')),
+    ]) {
+      const res = await withFetch(answer).app.request('/covers/ol/1.jpg');
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+    }
+  });
+
+  it('only accepts cover numbers', async () => {
+    const { app: a, asked } = withFetch(() => new Response('x'));
+    for (const path of ['/covers/ol/..%2f..%2fetc.jpg', '/covers/ol/abc.jpg', '/covers/ol/1234567890123.jpg', '/covers/ol/https:%2f%2fexample.org.jpg']) {
+      expect((await a.request(path)).status).toBeGreaterThanOrEqual(400);
+    }
+    expect(asked).toEqual([]);
+  });
+});

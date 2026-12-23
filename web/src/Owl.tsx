@@ -119,8 +119,14 @@ export function Owl({ host, mood, lines, cheer }: {
     }
     if (!best) return;
     const to = { id: best.id, x: best.r.left - base.left, y: best.r.bottom - base.top, w: best.r.width };
-    const from = at.current;
+    let from = at.current;
     if (from && from.id === to.id && Math.abs(from.x - to.x) < 1 && Math.abs(from.y - to.y) < 1 && Math.abs(from.w - to.w) < 1) return;
+    // Turned mid-air: carry on from where it is, not from the shelf it was heading for.
+    if (from && flight.current?.playState === 'running') {
+      const m = new DOMMatrix(getComputedStyle(el).transform);
+      const w = m.a * 120;
+      from = { id: '', x: m.e, y: m.f + w * (129 / 120), w };
+    }
     at.current = to;
     const pose = (p: { x: number; y: number; w: number }) => `translate(${p.x}px, ${p.y - p.w * (129 / 120)}px) scale(${p.w / 120})`;
     el.style.transform = pose(to);

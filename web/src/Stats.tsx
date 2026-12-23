@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import type { Stats } from './api';
 import { books, MONTHS, number } from './format';
+import { Seat } from './Library';
 import { Perch } from './Owl';
 
 /** Longer books grow bigger leaves. */
@@ -21,7 +22,7 @@ export function StatsView({ stats, onOpenBook }: { stats: Stats; onOpenBook: (id
     <main className="stats" aria-labelledby="h-stats">
       <div className="wrap">
         <div className="tally">
-          <h2 id="h-stats"><span className="big">{thisYear.count}</span> {thisYear.count === 1 ? 'book' : 'books'} finished in {thisYear.year}</h2>
+          <h2 id="h-stats" className={thisYear.count > 99 ? 'wide' : undefined}><span className="big">{thisYear.count}</span> {thisYear.count === 1 ? 'book' : 'books'} finished in {thisYear.year}</h2>
           <ul>
             {thisYear.changeFromLastYear !== null && <li>{change(thisYear.changeFromLastYear, thisYear.year - 1)}</li>}
             <li><b>{number(thisYear.pages)}</b> pages this year</li>
@@ -29,7 +30,10 @@ export function StatsView({ stats, onOpenBook }: { stats: Stats; onOpenBook: (id
           </ul>
         </div>
         {years.length === 0 ? (
-          <p className="empty">Finish a book, or add one you have read with its finish date, and the tree will grow its first leaf.</p>
+          <div className="bare">
+            <p className="empty">Finish a book, or add one you have read with its finish date, and a tree will grow here with a leaf for each one.</p>
+            <div className="hillock"><Seat id="stats" /></div>
+          </div>
         ) : (
           <div className="grove">
             <section aria-labelledby="h-tree">

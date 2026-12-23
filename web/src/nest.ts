@@ -16,6 +16,18 @@ export function useNight(): [boolean, (night: boolean) => void] {
     if ((kept === 'night') === nightByClock()) localStorage.removeItem(KEY);
     return kept === 'night';
   });
+  // A tab left open follows the clock too, unless you chose the sky yourself.
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === 'visible' && localStorage.getItem(KEY) === null) set(nightByClock());
+    };
+    document.addEventListener('visibilitychange', check);
+    const timer = setInterval(check, 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', check);
+      clearInterval(timer);
+    };
+  }, []);
   useEffect(() => {
     const ground = night ? '#1C1545' : '#A6E8C8';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', ground);
