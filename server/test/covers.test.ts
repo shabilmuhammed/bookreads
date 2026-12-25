@@ -3,17 +3,7 @@ import { checkCovers } from '../src/library/covers.js';
 import type { LibraryService } from '../src/library/service.js';
 import { authorsMatch, coverUrl, GoogleBooks, jpegSize, titleMatch } from '../src/lookup/googleBooks.js';
 import { pickCover, type CoverChoice, type Lookup } from '../src/lookup/index.js';
-import { makeLibrary } from './helpers.js';
-
-/** The start of a JPEG: just enough for its frame header to give a size. */
-function jpeg(width: number, height: number): Uint8Array {
-  return new Uint8Array([
-    0xff, 0xd8,
-    0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, // a short APP0 segment to skip
-    0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 0xff, width >> 8, width & 0xff, 0x03,
-    0, 0, 0, 0, 0, 0, 0, 0, 0,
-  ]);
-}
+import { jpeg, makeLibrary } from './helpers.js';
 
 const volume = (id: string, title: string, authors: string[], opts: { language?: string; publisher?: boolean; subtitle?: string } = {}) => ({
   id,

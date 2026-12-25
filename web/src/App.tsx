@@ -151,6 +151,13 @@ export function App() {
         await api.update(book.id, { finishedAt: date });
         notify(`Finish date for ${book.title} saved.`);
       }),
+    setCover: (book, jpeg) =>
+      change(async () => {
+        const uploadedCover = jpeg && (await api.uploadCover(jpeg)).uploadedCover;
+        await api.update(book.id, { uploadedCover });
+        notify(jpeg ? `${book.title} has a new cover.` : `Your cover for ${book.title} is removed.`);
+      }),
+    say: notify,
     remove: (book) =>
       change(async () => {
         await api.remove(book.id);
@@ -167,10 +174,10 @@ export function App() {
       });
       return ok;
     },
-    addManual: async (input) => {
+    addManual: async (input, jpeg) => {
       let ok = false;
       await change(async () => {
-        const res = await api.addManual(input);
+        const res = await api.addManual(jpeg ? { ...input, ...(await api.uploadCover(jpeg)) } : input);
         ok = true;
         setSheet((cur) => (cur?.kind === 'add' ? null : cur));
         notify(res.placement.message, res.book.id);

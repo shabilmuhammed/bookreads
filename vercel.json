@@ -19,6 +19,10 @@
       "destination": "/api/cover?id=:id"
     },
     {
+      "source": "/covers/my/:name([0-9a-f]{32}).jpg",
+      "destination": "/api/cover?my=:name"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api?__route=$1"
     }

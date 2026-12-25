@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase } from '../src/db/index.js';
 import { LibraryService } from '../src/library/service.js';
+import type { CoverStore } from '../src/library/uploads.js';
 import type { FetchLike } from '../src/lookup/http.js';
 
 const fixturesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -93,3 +94,22 @@ export const wikidataRoutes: Route = (url) => {
   }
   return undefined;
 };
+
+/** Uploaded covers, kept in memory. */
+export function memoryCovers(): CoverStore {
+  const kept = new Map<string, Uint8Array<ArrayBuffer>>();
+  return {
+    save: async (name, bytes) => void kept.set(name, new Uint8Array(bytes)),
+    read: async (name) => kept.get(name) ?? null,
+  };
+}
+
+/** The start of a JPEG: just enough for its frame header to give a size. */
+export function jpeg(width: number, height: number): Uint8Array<ArrayBuffer> {
+  return new Uint8Array([
+    0xff, 0xd8,
+    0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, // a short APP0 segment to skip
+    0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 0xff, width >> 8, width & 0xff, 0x03,
+    0, 0, 0, 0, 0, 0, 0, 0, 0,
+  ]);
+}

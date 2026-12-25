@@ -17,6 +17,7 @@ import type {
 import { SHELVES } from '../api-types.js';
 import { books, series, seriesVolumes, type BookRow, type SeriesRow, type SeriesVolumeRow } from '../db/schema.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from './errors.js';
+import { uploadUrl } from './uploads.js';
 import { datesForShelf, localDate, SHELF_LABELS, seriesNameKey } from './rules.js';
 
 export interface SeriesVolumeInput {
@@ -40,6 +41,8 @@ export interface NewBook {
   coverUrl?: string | null;
   coverSource?: CoverSource | null;
   googleBooksId?: string | null;
+  /** Name of an uploaded cover, shown instead of coverUrl. */
+  uploadedCover?: string | null;
   /** Set when the cover lookup has run, so the background check skips the book. */
   coverCheckedAt?: string | null;
   pageCount?: number | null;
@@ -57,6 +60,8 @@ export interface BookPatch {
   authors?: string[];
   description?: string | null;
   coverUrl?: string | null;
+  /** Name of an uploaded cover; null goes back to the cover from before. */
+  uploadedCover?: string | null;
   pageCount?: number | null;
   shelf?: Shelf;
   startedAt?: string | null;
@@ -201,6 +206,7 @@ export class LibraryService {
           coverUrl: input.coverUrl ?? null,
           coverSource: input.coverUrl ? (input.coverSource ?? 'manual') : null,
           googleBooksId: input.coverUrl ? (input.googleBooksId ?? null) : null,
+          uploadedCover: input.uploadedCover ?? null,
           coverCheckedAt: input.coverCheckedAt ?? null,
           pageCount: input.pageCount ?? null,
           isbn13: input.isbn13 ?? null,
@@ -279,9 +285,11 @@ export class LibraryService {
             coverUrl: patch.coverUrl,
             coverSource: patch.coverUrl ? ('manual' as const) : null,
             googleBooksId: null,
+            uploadedCover: null,
             // A cover you set yourself stays; clearing it lets the cover check look again.
             coverCheckedAt: patch.coverUrl ? iso : null,
           }),
+          ...(patch.uploadedCover !== undefined && { uploadedCover: patch.uploadedCover }),
           ...(patch.pageCount !== undefined && { pageCount: patch.pageCount }),
           ...seriesFields,
           shelf,
@@ -528,8 +536,12 @@ function toDTO(r: BookRow, seriesMap: Map<number, SeriesRow>): BookDTO {
     authors: r.authors,
     description: r.description,
     // Google covers are built from the volume id, so their size can change in one place.
-    coverUrl: r.coverSource === 'google' && r.googleBooksId ? googleCoverUrl(r.googleBooksId) : r.coverUrl,
-    coverSource: r.coverSource,
+    coverUrl: r.uploadedCover
+      ? uploadUrl(r.uploadedCover)
+      : r.coverSource === 'google' && r.googleBooksId
+        ? googleCoverUrl(r.googleBooksId)
+        : r.coverUrl,
+    coverSource: r.uploadedCover ? 'upload' : r.coverSource,
     googleBooksId: r.googleBooksId,
     pageCount: r.pageCount,
     isbn13: r.isbn13,

@@ -45,6 +45,8 @@ export const books = sqliteTable(
     coverUrl: text('cover_url'),
     coverSource: text('cover_source', { enum: COVER_SOURCES }),
     googleBooksId: text('google_books_id'),
+    /** Name of a cover the reader uploaded. It is shown instead of coverUrl, which stays as it was. */
+    uploadedCover: text('uploaded_cover'),
     /** When Google Books was last asked for a cover; null means not yet. */
     coverCheckedAt: text('cover_checked_at'),
     pageCount: integer('page_count'),

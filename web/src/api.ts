@@ -43,7 +43,7 @@ export const token = {
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body) headers.set('Content-Type', 'application/json');
+  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const saved = token.get();
   if (saved) headers.set('Authorization', `Bearer ${saved}`);
   let res: Response;
@@ -65,9 +65,13 @@ export interface ManualBook {
   pageCount?: number | null;
   series?: { name: string; position: number | null } | null;
   shelf: Shelf;
+  /** Name of a cover sent with uploadCover. */
+  uploadedCover?: string | null;
 }
 
 export interface BookPatch {
+  /** Name of a cover sent with uploadCover; null goes back to the cover from before. */
+  uploadedCover?: string | null;
   shelf?: Shelf;
   startedAt?: string | null;
   finishedAt?: string | null;
@@ -86,6 +90,8 @@ export const api = {
   addFromOpenLibrary: (openLibraryId: string, shelf: Shelf) =>
     request<AddBookResponse>('/books', json('POST', { source: 'openlibrary', openLibraryId, shelf })),
   addManual: (book: ManualBook) => request<AddBookResponse>('/books', json('POST', { source: 'manual', ...book })),
+  uploadCover: (jpeg: Blob) =>
+    request<{ uploadedCover: string }>('/covers', { method: 'POST', body: jpeg, headers: { 'Content-Type': 'image/jpeg' } }),
   update: (id: number, patch: BookPatch) => request<BookDTO>(`/books/${id}`, json('PATCH', patch)),
   remove: (id: number) => request<void>(`/books/${id}`, { method: 'DELETE' }),
 };

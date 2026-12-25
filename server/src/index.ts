@@ -6,6 +6,7 @@ import { loadConfig } from './config.js';
 import { openDatabase } from './db/index.js';
 import { createApp } from './http/app.js';
 import { LibraryService } from './library/service.js';
+import { folderCovers } from './library/uploads.js';
 import { createLookup } from './lookup/index.js';
 
 const config = loadConfig();
@@ -19,6 +20,7 @@ const app = createApp({
     userAgent: config.userAgent,
     googleBooksApiKey: config.googleBooksApiKey,
   }),
+  covers: folderCovers(config.coversFolder),
   apiToken: config.apiToken,
   corsOrigin: config.corsOrigin,
   webRoot: existsSync(path.join(webRoot, 'index.html')) ? webRoot : undefined,

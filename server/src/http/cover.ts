@@ -1,3 +1,4 @@
+import { UPLOAD_NAME, type CoverStore } from '../library/uploads.js';
 import type { FetchLike } from '../lookup/http.js';
 
 const YEAR = 31_536_000;
@@ -5,6 +6,15 @@ const MAX_BYTES = 4_000_000;
 
 const refuse = (status: number, message: string) =>
   Response.json({ error: 'cover_unavailable', message }, { status, headers: { 'Cache-Control': 'no-store' } });
+
+const picture = (bytes: ArrayBuffer | Uint8Array<ArrayBuffer>, type: string) =>
+  new Response(bytes, {
+    headers: {
+      'Content-Type': type,
+      'Cache-Control': `public, max-age=${YEAR}, s-maxage=${YEAR}, immutable`,
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
 
 /**
  * An Open Library cover, served from our own address.
@@ -28,11 +38,12 @@ export async function openLibraryCover(id: string, fetchImpl: FetchLike): Promis
   if (!upstream.ok || !type.startsWith('image/')) return refuse(502, 'Open Library did not send a picture');
   const bytes = await upstream.arrayBuffer().catch(() => null);
   if (!bytes || bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) return refuse(502, 'Open Library did not send a usable picture');
-  return new Response(bytes, {
-    headers: {
-      'Content-Type': type,
-      'Cache-Control': `public, max-age=${YEAR}, s-maxage=${YEAR}, immutable`,
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
+  return picture(bytes, type);
+}
+
+/** A cover the reader uploaded. Its name comes from its contents, so it can be cached for good. */
+export async function uploadedCover(name: string, store: CoverStore): Promise<Response> {
+  if (!UPLOAD_NAME.test(name)) return refuse(400, 'That is not the name of a cover');
+  const bytes = await store.read(name);
+  return bytes ? picture(bytes, 'image/jpeg') : refuse(404, 'No such cover');
 }

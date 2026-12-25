@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type R
 import { api, ApiError, type BookDTO, type SearchResultDTO, type SeriesView, type Shelf } from './api';
 import type { Shelves } from './shelves';
 import { finishedLine, plain, SHELF_LABELS, SHELF_ORDER, seriesCaption, today } from './format';
-import { BackIcon, ChevronDown, CloseIcon, PlusIcon, SearchIcon } from './Icons';
+import { coverFromFile } from './coverFile';
+import { BackIcon, ChevronDown, CloseIcon, PictureIcon, PlusIcon, SearchIcon } from './Icons';
 import { Jacket, Strip, Thumb } from './Library';
 import { OwlFace } from './Owl';
 
@@ -11,7 +12,10 @@ export interface Actions {
   setFinished: (book: { id: number; title: string }, date: string) => Promise<void>;
   remove: (book: { id: number; title: string }) => Promise<void>;
   addFromOpenLibrary: (openLibraryId: string, shelf: Shelf) => Promise<boolean>;
-  addManual: (input: Parameters<typeof api.addManual>[0]) => Promise<boolean>;
+  addManual: (input: Parameters<typeof api.addManual>[0], cover?: Blob | null) => Promise<boolean>;
+  /** Gives a book your own cover, or with null goes back to the one it had. */
+  setCover: (book: { id: number; title: string }, jpeg: Blob | null) => Promise<void>;
+  say: (text: string) => void;
 }
 
 /** A dialog that slides in from the right, or up from the bottom on a phone. */
@@ -31,6 +35,14 @@ function Sheet({ labelledBy, onClose, children }: { labelledBy: string; onClose:
       before?.focus?.({ preventScroll: true });
     };
   }, []);
+  // Heard on the whole page: a button that goes away when pressed leaves nothing in the sheet focused.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
     <>
       <div
@@ -39,9 +51,6 @@ function Sheet({ labelledBy, onClose, children }: { labelledBy: string; onClose:
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') onClose();
-        }}
       >
         <div className="grab" aria-hidden="true" />
         <div className="closer">
@@ -76,6 +85,44 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   return { data, error };
 }
 
+/** A button that asks for a picture: the photo library, camera or files on a phone. */
+function PictureButton({ label, disabled, onPicture, onProblem }: {
+  label: string;
+  disabled?: boolean;
+  onPicture: (jpeg: Blob) => void | Promise<void>;
+  onProblem: (message: string) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button className="btn ghost small" type="button" aria-disabled={disabled} onClick={() => !disabled && input.current?.click()}>
+        <PictureIcon />
+        {label}
+      </button>
+      <input
+        ref={input}
+        className="vh"
+        type="file"
+        accept="image/*"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = ''; // So the same file can be picked again.
+          if (!file) return;
+          let jpeg: Blob;
+          try {
+            jpeg = await coverFromFile(file);
+          } catch (err) {
+            return onProblem((err as Error).message);
+          }
+          await onPicture(jpeg);
+        }}
+      />
+    </>
+  );
+}
+
 // ---------- book ----------
 
 /** The overview. A long one is cut short, so the shelf buttons stay near the top. */
@@ -106,6 +153,12 @@ export function BookSheet({
   const book = known ?? fetched;
   const series = book?.series ? shelves.series.get(book.series.id) : undefined;
   const [confirming, setConfirming] = useState(false);
+  const [covering, setCovering] = useState(false);
+  const setCover = async (jpeg: Blob | null) => {
+    setCovering(true);
+    await actions.setCover(book!, jpeg);
+    setCovering(false);
+  };
 
   return (
     <Sheet labelledBy="bk-title" onClose={onClose}>
@@ -138,6 +191,12 @@ export function BookSheet({
                 </a>
               )}
             </div>
+          </div>
+          <div className="cover-tools">
+            <PictureButton label={covering ? 'Saving…' : book.coverUrl ? 'Change cover' : 'Add a cover'} disabled={covering} onPicture={setCover} onProblem={actions.say} />
+            {book.coverSource === 'upload' && (
+              <button className="textbtn" type="button" disabled={covering} onClick={() => setCover(null)}>Remove my cover</button>
+            )}
           </div>
           {book.series && (
             <div className="series" style={{ marginTop: 22 }}>
@@ -431,6 +490,8 @@ export function AddSheet({
 
 function ManualForm({ shelf, initialTitle, actions, open }: { shelf: Shelf; initialTitle: string; actions: Actions; open: boolean }) {
   const [busy, setBusy] = useState(false);
+  const [cover, setCover] = useState<{ jpeg: Blob; url: string } | null>(null);
+  useEffect(() => () => void (cover && URL.revokeObjectURL(cover.url)), [cover]);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -444,7 +505,7 @@ function ManualForm({ shelf, initialTitle, actions, open }: { shelf: Shelf; init
       pageCount: pages > 0 ? Math.round(pages) : null,
       series: text('series') ? { name: text('series'), position: position > 0 ? position : null } : null,
       shelf,
-    });
+    }, cover?.jpeg);
     setBusy(false);
   };
   return (
@@ -472,6 +533,19 @@ function ManualForm({ shelf, initialTitle, actions, open }: { shelf: Shelf; init
           Book number
           <input className="input" name="position" type="number" min={0} step="any" inputMode="decimal" />
         </label>
+        <div className="full cover-field" role="group" aria-label="Cover">
+          <div className="cover-pick" aria-hidden="true">{cover && <img src={cover.url} alt="" />}</div>
+          <div className="cover-tools">
+            <p className="lab">Cover <span className="hint">optional</span></p>
+            <PictureButton
+              label={cover ? 'Change image' : 'Upload image'}
+              disabled={busy}
+              onPicture={(jpeg) => setCover({ jpeg, url: URL.createObjectURL(jpeg) })}
+              onProblem={actions.say}
+            />
+            {cover && <button className="textbtn" type="button" disabled={busy} onClick={() => setCover(null)}>Remove</button>}
+          </div>
+        </div>
         <div className="full">
           <button className="btn" type="submit" disabled={busy}>
             <PlusIcon />

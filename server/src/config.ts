@@ -12,6 +12,8 @@ export interface Config {
   corsOrigin: string;
   /** Sent to Open Library and Wikidata, which ask clients to identify themselves. */
   userAgent: string;
+  /** Folder for uploaded covers when running on your own machine. Vercel uses its Blob store. */
+  coversFolder: string;
   /** Turns on Google Books covers. Without it, covers come from Open Library only. */
   googleBooksApiKey: string | undefined;
 }
@@ -27,6 +29,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     apiToken: env.API_TOKEN || undefined,
     corsOrigin: env.CORS_ORIGIN ?? '*',
     userAgent: env.LOOKUP_USER_AGENT ?? 'ShabilReads/0.1 (personal reading tracker)',
+    coversFolder: env.COVERS_FOLDER ?? path.join(serverRoot, 'data', 'covers'),
     googleBooksApiKey: env.GOOGLE_BOOKS_API_KEY || undefined,
   };
 }

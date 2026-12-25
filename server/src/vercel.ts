@@ -22,6 +22,7 @@ import { Hono } from 'hono';
 import { loadConfig } from './config.js';
 import { openDatabase } from './db/index.js';
 import { createApp } from './http/app.js';
+import { blobCovers } from './library/blobCovers.js';
 import { LibraryService } from './library/service.js';
 import { createLookup } from './lookup/index.js';
 
@@ -53,6 +54,7 @@ async function openLocal(): Promise<Open> {
   const app = createApp({
     library: new LibraryService(db),
     lookup,
+    covers: blobCovers(),
     apiToken: config.apiToken,
     corsOrigin: config.corsOrigin,
   });

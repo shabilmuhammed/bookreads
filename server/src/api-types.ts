@@ -15,7 +15,7 @@ export interface BookDTO {
   description: string | null;
   coverUrl: string | null;
   /** Where the cover came from; Google Books covers must be credited with a link. */
-  coverSource: CoverSource | null;
+  coverSource: CoverSource | 'upload' | null;
   /** The Google Books volume the cover came from, for the credit link. */
   googleBooksId: string | null;
   pageCount: number | null;

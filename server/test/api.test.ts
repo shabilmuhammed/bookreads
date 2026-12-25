@@ -3,7 +3,7 @@ import { createApp } from '../src/http/app.js';
 import { BookLookup } from '../src/lookup/index.js';
 import { OpenLibrary } from '../src/lookup/openLibrary.js';
 import { Wikidata } from '../src/lookup/wikidata.js';
-import { fakeFetch, makeLibrary, openLibraryRoutes, wikidataRoutes } from './helpers.js';
+import { fakeFetch, makeLibrary, memoryCovers, openLibraryRoutes, wikidataRoutes } from './helpers.js';
 
 let ctx: Awaited<ReturnType<typeof makeLibrary>>;
 let app: ReturnType<typeof createApp>;
@@ -15,7 +15,7 @@ function lookup() {
 
 beforeEach(async () => {
   ctx = await makeLibrary();
-  app = createApp({ library: ctx.library, lookup: lookup() });
+  app = createApp({ covers: memoryCovers(), library: ctx.library, lookup: lookup() });
 });
 afterEach(() => ctx.cleanup());
 
@@ -110,6 +110,7 @@ describe('API', () => {
       throw new Error('offline');
     };
     const down = createApp({
+      covers: memoryCovers(),
       library: ctx.library,
       lookup: new BookLookup(new OpenLibrary({ fetch: offline, userAgent: 't' }), new Wikidata({ fetch: offline, userAgent: 't' })),
     });
@@ -121,7 +122,7 @@ describe('API', () => {
 
 describe('API token', () => {
   it('guards every route except health when a token is set', async () => {
-    const guarded = createApp({ library: ctx.library, lookup: lookup(), apiToken: 'secret-token' });
+    const guarded = createApp({ covers: memoryCovers(), library: ctx.library, lookup: lookup(), apiToken: 'secret-token' });
     expect((await guarded.request('/api/health')).status).toBe(200);
     expect((await guarded.request('/api/library')).status).toBe(401);
     const ok = await guarded.request('/api/library', { headers: { Authorization: 'Bearer secret-token' } });
@@ -138,7 +139,7 @@ describe('web app', () => {
     writeFileSync(path.join(root, 'index.html'), '<!doctype html><title>Shabil Reads</title>');
     mkdirSync(path.join(root, 'assets'));
     writeFileSync(path.join(root, 'assets', 'app-1a2b.js'), 'console.log(1)');
-    const withWeb = createApp({ library: ctx.library, lookup: lookup(), webRoot: root });
+    const withWeb = createApp({ covers: memoryCovers(), library: ctx.library, lookup: lookup(), webRoot: root });
 
     const page = await withWeb.request('/');
     expect(page.status).toBe(200);
@@ -162,7 +163,7 @@ describe('cover checks', () => {
         return { coverUrl: null, coverSource: null, googleBooksId: null, coverChecked: true };
       },
     };
-    const withCovers = createApp({ library: ctx.library, lookup: covers });
+    const withCovers = createApp({ covers: memoryCovers(), library: ctx.library, lookup: covers });
     await ctx.library.addBook({ title: 'Verity', authors: ['Colleen Hoover'], shelf: 'to_read' });
 
     expect((await withCovers.request('/api/library')).status).toBe(200);
@@ -180,7 +181,7 @@ describe('Open Library covers', () => {
       asked.push(url);
       return answer();
     };
-    return { asked, app: createApp({ library: ctx.library, lookup: lookup(), fetch }) };
+    return { asked, app: createApp({ covers: memoryCovers(), library: ctx.library, lookup: lookup(), fetch }) };
   };
 
   it('serves a cover from here with a year of caching', async () => {

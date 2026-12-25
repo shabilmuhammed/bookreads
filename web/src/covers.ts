@@ -8,6 +8,7 @@ const OPEN_LIBRARY = /^https:\/\/covers\.openlibrary\.org\/b\/id\/(\d{1,12})-[SM
  * covers to be kept by the reader's browser only, so those load straight from Google.
  */
 export function coverSources(url: string): string[] {
+  if (url.startsWith('/covers/my/')) return [`${BASE}${url}`];
   const id = OPEN_LIBRARY.exec(url)?.[1];
   return id ? [`${BASE}/covers/ol/${id}.jpg`, url] : [url];
 }

@@ -2,6 +2,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { zValidator } from '@hono/zod-validator';
 import { Hono, type Context } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import * as z from 'zod';
@@ -9,13 +10,16 @@ import { SHELVES, type SearchResultDTO, type Shelf } from '../api-types.js';
 import { checkCovers } from '../library/covers.js';
 import { ConflictError, InvalidRequestError, NotFoundError } from '../library/errors.js';
 import type { LibraryService } from '../library/service.js';
+import { MAX_UPLOAD_BYTES, saveUpload, UPLOAD_NAME, type CoverStore } from '../library/uploads.js';
 import { LookupError, type FetchLike } from '../lookup/http.js';
 import type { Lookup } from '../lookup/index.js';
-import { openLibraryCover } from './cover.js';
+import { openLibraryCover, uploadedCover } from './cover.js';
 
 export interface AppDeps {
   library: LibraryService;
   lookup: Lookup;
+  /** Where covers the reader uploads are kept. */
+  covers: CoverStore;
   /** When set, /api routes other than /api/health need `Authorization: Bearer <token>`. */
   apiToken?: string | undefined;
   corsOrigin?: string;
@@ -31,6 +35,8 @@ const title = z.string().trim().min(1).max(500);
 const authors = z.array(z.string().trim().min(1).max(200)).max(20);
 const description = z.string().max(20_000).nullable();
 const coverUrl = z.url({ protocol: /^https?$/ }).max(2000).nullable();
+/** The name POST /covers answered with. */
+const uploaded = z.string().regex(UPLOAD_NAME, 'Upload the cover first');
 const pageCount = z.number().int().positive().max(100_000).nullable();
 const seriesRef = z.object({
   name: z.string().trim().min(1).max(300),
@@ -51,6 +57,7 @@ const addManual = z.object({
   authors: authors.default([]),
   description: description.optional(),
   coverUrl: coverUrl.optional(),
+  uploadedCover: uploaded.nullish(),
   pageCount: pageCount.optional(),
   isbn13: z.string().regex(/^97[89]\d{10}$/, 'An ISBN-13 is 13 digits starting 978 or 979').nullish(),
   series: seriesRef.nullish(),
@@ -65,6 +72,8 @@ const patchBook = z
     authors,
     description,
     coverUrl,
+    /** Null goes back to the cover the book had before. */
+    uploadedCover: uploaded.nullable(),
     pageCount,
     shelf,
     startedAt: date.nullable(),
@@ -91,7 +100,7 @@ function valid<T extends z.ZodType, Target extends 'json' | 'query' | 'param'>(t
   });
 }
 
-export function createApp({ library, lookup, apiToken, corsOrigin = '*', fetch = globalThis.fetch, webRoot }: AppDeps) {
+export function createApp({ library, lookup, covers, apiToken, corsOrigin = '*', fetch = globalThis.fetch, webRoot }: AppDeps) {
   const api = new Hono();
 
   api.get('/health', (c) => c.json({ ok: true }));
@@ -102,6 +111,16 @@ export function createApp({ library, lookup, apiToken, corsOrigin = '*', fetch =
 
   /** Checks a few covers with Google Books; the web app calls it in the background. */
   api.post('/covers/check', async (c) => c.json(await checkCovers(library, lookup)));
+
+  /** Stores a cover picture and answers with its name, to be given to a book. */
+  api.post(
+    '/covers',
+    bodyLimit({
+      maxSize: MAX_UPLOAD_BYTES,
+      onError: (c) => c.json({ error: 'too_large', message: 'That picture is too large' }, 413),
+    }),
+    async (c) => c.json({ uploadedCover: await saveUpload(covers, new Uint8Array(await c.req.arrayBuffer())) }, 201),
+  );
 
   api.get('/books', valid('query', z.object({ shelf: shelf.optional() })), async (c) =>
     c.json({ books: await library.listBooks(c.req.valid('query').shelf) }),
@@ -115,7 +134,10 @@ export function createApp({ library, lookup, apiToken, corsOrigin = '*', fetch =
       const given = body.coverUrl ?? null;
       const cover = given
         ? { coverUrl: given, coverSource: 'manual' as const, googleBooksId: null, coverChecked: true }
-        : await lookup.cover({ title: body.title, authors: body.authors, isbn13: body.isbn13 ?? null }, { url: null, source: null });
+        : body.uploadedCover
+          ? // Shown at once; the background check finds the book's usual cover later.
+            { coverUrl: null, coverSource: null, googleBooksId: null, coverChecked: false }
+          : await lookup.cover({ title: body.title, authors: body.authors, isbn13: body.isbn13 ?? null }, { url: null, source: null });
       const result = await library.addBook({
         title: body.title,
         authors: body.authors,
@@ -123,6 +145,7 @@ export function createApp({ library, lookup, apiToken, corsOrigin = '*', fetch =
         coverUrl: cover.coverUrl,
         coverSource: cover.coverSource,
         googleBooksId: cover.googleBooksId,
+        uploadedCover: body.uploadedCover ?? null,
         coverCheckedAt: cover.coverChecked ? new Date().toISOString() : null,
         pageCount: body.pageCount ?? null,
         isbn13: body.isbn13 ?? null,
@@ -216,6 +239,7 @@ export function createApp({ library, lookup, apiToken, corsOrigin = '*', fetch =
   app.use('/api/*', cors({ origin: corsOrigin, allowHeaders: ['Content-Type', 'Authorization'] }));
   app.route('/api', api);
   app.get('/covers/ol/:file{\\d+\\.jpg}', (c) => openLibraryCover(c.req.param('file').slice(0, -4), fetch));
+  app.get('/covers/my/:file{[0-9a-f]+\\.jpg}', (c) => uploadedCover(c.req.param('file').slice(0, -4), covers));
   if (webRoot) {
     const files = serveStatic({
       root: webRoot,

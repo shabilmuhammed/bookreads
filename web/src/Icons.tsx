@@ -6,6 +6,9 @@ export const PlusIcon = ({ size = 18 }: { size?: number }) => (
 export const SearchIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" {...stroke} strokeWidth={2} aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
 );
+export const PictureIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" {...stroke} strokeWidth={2.2} aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 14.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.5" /></svg>
+);
 export const CloseIcon = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" {...stroke} strokeWidth={2} aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
 );

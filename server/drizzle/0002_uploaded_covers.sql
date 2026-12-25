@@ -1,0 +1,1 @@
+ALTER TABLE `books` ADD `uploaded_cover` text;

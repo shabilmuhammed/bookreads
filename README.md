@@ -21,7 +21,8 @@ http://127.0.0.1:5173; Vite reloads on every change and forwards `/api` to the A
 
 On a phone the app shows a bottom bar and sheets that slide up; on a computer, top tabs and side
 sheets. If the API has an `API_TOKEN`, the app asks for it once and keeps it in the browser.
-Books without a cover on Open Library get a stand-in cover in the palette's colours.
+Books without a cover get a stand-in cover in the palette's colours. Any book can have a cover of
+your own: open it and choose Change cover, or add a picture when you enter a book by hand.
 
 ## Server
 
@@ -71,6 +72,7 @@ All routes are under `/api` and speak JSON.
 | `GET /books/:id` | One book. |
 | `POST /books` | Add a book: `{ "source": "openlibrary", "openLibraryId": "OL59801W", "shelf": "to_read" }` looks it up and finds its series; `{ "source": "manual", "title": …, "authors": […], "series": { "name": …, "position": 2 } }` takes what you give it. The answer has the book and a `placement` such as "The Tombs of Atuan joined your Earthsea stack in To read." |
 | `PATCH /books/:id` | Change shelf, dates, details or series. Moving to Reading stamps today as the start date, moving to Read stamps today as the finish date, moving back to To read clears both, unless you send dates yourself. |
+| `POST /covers` | Store a cover: the body is a JPEG of up to 2 MB, and the answer is `{ "uploadedCover": "<name>" }`. Send that `uploadedCover` when adding a book by hand or in a `PATCH` to use it; `null` goes back to the cover from before. |
 | `DELETE /books/:id` | Remove a book. |
 | `GET /series/:id` | A series with every known volume, whether it is in the library, and counts by state. |
 | `GET /stats` | Books and pages finished per year, from the first finished book to this year, with this year's change from last year. |
@@ -87,7 +89,8 @@ Errors come back as `{ "error": "<code>", "message": … }` with status 400 (`in
 ### Not done yet
 
 - Re-reads: a book has one start and one finish date, and moving it back to To read clears them.
-- Book covers are links to Open Library's cover service, not stored copies.
+- Covers from Open Library and Google Books are links, not stored copies.
+- A picture you uploaded stays in storage after you replace it or remove the book.
 - There are no user accounts; the optional token protects a single library.
 
 ## Deploying on Vercel
@@ -104,4 +107,5 @@ Settings on the project: `BLOB_READ_WRITE_TOKEN` (set by the Blob store), `API_T
 - Once the library has loaded, the browser quietly downloads the covers that are not on screen yet (skipped when the reader has asked to save data).
 - Open Library covers are served from `/covers/ol/<id>.jpg` (`api/cover.ts`), because their own address forwards to archive.org, which is slow. Vercel's CDN and the browser keep each one for a year.
 - Google Books covers load straight from Google. Google marks them private with a one-day limit, so only the reader's browser keeps them, never this server.
+- Covers you upload are shrunk to at most 800 × 1200 in the browser, then stored as files next to the library (`server/data/covers` on your own machine, the Blob store on Vercel) and served from `/covers/my/<name>.jpg`. The name comes from the picture, so it is cached for a year too. The book's usual cover is kept underneath, and Google Books checks never replace yours.
 - The last library is kept in the browser and shown at once on the next visit while the fresh one loads.
