@@ -28,13 +28,16 @@ const S = system({ ground: P("#123A36", "#0E2A27"), well: P("#1E4C47", "#183D39"
 const { t, second, pair, round, well, accent } = S, root = { ...S.root, align: "leading", spacing: 0 };
 const LEFT = { maxWidth: "infinity", frameAlign: "leading" }, gap = (min = 0) => Spacer({ minLength: min });
 
-// A book as the widget keeps it. Covers come only from Google Books, whose host the widget may reach.
-const keep = b => ({ title: b.title, by: (b.authors ?? []).join(", "), cover: /^https:\/\/books\.google\.com\//.test(b.coverUrl ?? "") ? b.coverUrl : null,
+// Covers come from the 2 hosts that the widget may reach: Google Books, and Shabil Reads for a cover the reader uploaded.
+const coverOf = url => /^https:\/\/books\.google\.com\//.test(url ?? "") ? url
+  : /^\/covers\/my\/[0-9a-f]{32}\.jpg$/.test(url ?? "") ? "https://shabil-reads.vercel.app" + url : null;
+// A book as the widget keeps it.
+const keep = b => ({ title: b.title, by: (b.authors ?? []).join(", "), cover: coverOf(b.coverUrl),
   pages: b.pageCount ?? null, started: b.startedAt ?? null, about: b.description ?? null,
   series: b.series ? (b.series.position ? "Book " + b.series.position + " of " + b.series.name : b.series.name) : null });
 const booksOf = cards => (cards ?? []).flatMap(c => c.books ?? []);
 
-// The jacket: the real cover where Google Books has one, else a plain jacket with an open book.
+// The jacket: the book's cover where there is one to load, else a plain jacket with an open book.
 const jacket = (b, w, h) => b.cover
   ? Image(b.cover, { mode: "fill", width: w, height: h, cornerRadius: 4, media: true, label: "Cover of " + b.title })
   : ZStack({ width: w, height: h, background: well, cornerRadius: 4 }, Icon("book-open", { font: w > 60 ? 28 : 17, style: "duotone", color: "#ECF7F2", fill: "#F2826A", label: "No cover" }));
